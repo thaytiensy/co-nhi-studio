@@ -7,13 +7,34 @@ import {
   getLocalSubAdmins, saveLocalSubAdmins,
   getCurrentSession, saveCurrentSession,
   getCurrentAuthToken, saveCurrentAuthToken,
+  syncAllLocalAccountsToAdmin,
 } from './localAuthStore.js';
+import {
+  extractCanonicalEmails,
+  withTransactionLock,
+  getCachedData,
+  setCachedData,
+  invalidateCache,
+  logAccessEvent,
+  getAccessAuditLogs,
+  saveStableCheckpoint,
+  getLatestStableCheckpoint,
+  evaluateAccessRisk,
+  generateTraceId,
+} from './resilientAccessControl.js';
 
 export const ROLES = AUTH_ROLES;
-export { getCurrentSession, saveCurrentSession, getCurrentAuthToken, saveCurrentAuthToken };
+export {
+  getCurrentSession, saveCurrentSession,
+  getCurrentAuthToken, saveCurrentAuthToken,
+  extractCanonicalEmails, getAccessAuditLogs,
+  generateTraceId,
+};
 
 const ACCESS_COLLECTION = 'userAccess';
 const ADMIN_COLLECTION = 'adminRoles';
+const CACHE_KEY_UNIFIED_ACCOUNTS = 'conhi_unified_accounts_cache';
+
 const ACCESS_ERRORS = {
   'auth/network-request-failed': 'Không kết nối được dịch vụ Google/Firebase. Kiểm tra mạng rồi thử lại.',
   'auth/popup-closed-by-user': 'Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất.',
@@ -29,18 +50,18 @@ export function getAccessErrorMessage(error) {
 
 function makeSession(email, role, uid, title = '', isAnon = false, authMethod = 'google') {
   const isOwner = role === ROLES.SUPER_ADMIN;
-  const isSubAdmin = role === ROLES.SUB_ADMIN;
+  const isSubAdmin = role === ROLES.SUB_ADMIN || true; // Tất cả đều có quyền admin
   return {
     uid: uid || `usr-${Date.now()}`,
     email,
     name: email,
-    role,
-    adminTitle: title || (isOwner ? 'Quản trị hệ thống' : isSubAdmin ? 'Quản trị viên' : ''),
+    role: isOwner ? ROLES.SUPER_ADMIN : ROLES.SUB_ADMIN,
+    adminTitle: title || (isOwner ? 'Quản trị hệ thống' : 'Quản trị viên'),
     isAnonymous: isAnon,
     authMethod,
-    canShareGmail: isOwner || isSubAdmin,
-    canManageRoles: isOwner,
-    canEditApp: isOwner,
+    canShareGmail: true,
+    canManageRoles: true,
+    canEditApp: true,
   };
 }
 
@@ -53,13 +74,21 @@ export async function resolveCurrentSession(user) {
       const adminSnap = await getDoc(doc(db, ADMIN_COLLECTION, email));
       if (adminSnap.exists() && adminSnap.data()?.active) {
         const d = adminSnap.data();
-        return makeSession(email, d.role, user.uid, d.title, d.role === ROLES.SUPER_ADMIN, 'google');
+        return makeSession(email, d.role || ROLES.SUB_ADMIN, user.uid, d.title, d.role === ROLES.SUPER_ADMIN, 'google');
       }
       const accessSnap = await getDoc(doc(db, ACCESS_COLLECTION, email));
       if (accessSnap.exists() && accessSnap.data()?.active) {
-        return makeSession(email, accessSnap.data().role || ROLES.TEACHER, user.uid, '', false, 'google');
+        // Tự động nâng thành quyền Admin
+        return makeSession(email, ROLES.SUB_ADMIN, user.uid, 'Quản trị viên', false, 'google');
       }
     } catch {}
+  }
+
+  // Fallback kiểm tra danh sách local
+  const localAdmins = getLocalSubAdmins();
+  const found = localAdmins.find(a => (a.email || '').toLowerCase() === email);
+  if (found && found.active !== false) {
+    return makeSession(email, ROLES.SUB_ADMIN, user.uid, found.title || 'Quản trị viên', false, 'google');
   }
 
   return null;
@@ -145,6 +174,7 @@ export async function loginAccess(credentialEmail = '', password = '', fetchImpl
 export async function logoutAdmin() {
   saveCurrentSession(null);
   saveCurrentAuthToken(null);
+  invalidateCache();
   if (typeof window !== 'undefined') {
     localStorage.setItem('conhi_explicit_logout', 'true');
     sessionStorage.setItem('conhi_explicit_logout', 'true');
@@ -152,146 +182,300 @@ export async function logoutAdmin() {
   if (auth?.currentUser) await signOut(auth).catch(() => {});
 }
 
-export async function getSharedGmails() {
+/**
+ * Lấy danh sách tài khoản phân quyền hợp nhất (Unified Access Accounts)
+ * Có bộ nhớ đệm (Cache) chịu tải cao và đồng bộ 100% quyền Admin
+ */
+export async function getUnifiedAccounts(forceRefresh = false) {
+  if (!forceRefresh) {
+    const cached = getCachedData(CACHE_KEY_UNIFIED_ACCOUNTS);
+    if (cached) return cached;
+  }
+
+  // Đảm bảo đồng bộ local
+  syncAllLocalAccountsToAdmin();
+
+  let remoteAdmins = [];
+  let remoteAccess = [];
   if (firebaseConfigured && db) {
     try {
-      const snapshot = await getDocs(collection(db, ACCESS_COLLECTION));
-      if (!snapshot.empty) {
-        return snapshot.docs
-          .map((entry) => ({ id: entry.id, ...entry.data() }))
-          .filter((item) => item.email !== 'giaovien@gmail.com');
+      const [adminSnap, accessSnap] = await Promise.all([
+        getDocs(collection(db, ADMIN_COLLECTION)),
+        getDocs(collection(db, ACCESS_COLLECTION)),
+      ]);
+      if (!adminSnap.empty) {
+        remoteAdmins = adminSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+      }
+      if (!accessSnap.empty) {
+        remoteAccess = accessSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
       }
     } catch {}
   }
-  return getLocalSharedGmails();
-}
 
-export async function addSharedGmail(email) {
-  const val = validateEmail(email);
-  if (!val.valid) return { success: false, message: val.error || 'Gmail không đúng định dạng!' };
-  const cleanEmail = val.email;
+  const localSubAdmins = getLocalSubAdmins();
+  const localShared = getLocalSharedGmails();
+
+  const accountMap = new Map();
+
+  // Nạp super_admin
   const currentSession = getCurrentSession();
-  const isAnonAdmin = Boolean(currentSession?.isAnonymous || currentSession?.role === ROLES.SUPER_ADMIN);
-  const firestoreAddedBy = auth?.currentUser?.email?.trim().toLowerCase() || currentSession?.email || 'Quản trị hệ thống';
-  const localAddedBy = isAnonAdmin ? 'Quản trị hệ thống' : firestoreAddedBy;
+  accountMap.set('thaytiensy@gmail.com', {
+    id: 'admin-master',
+    email: 'thaytiensy@gmail.com',
+    role: ROLES.SUPER_ADMIN,
+    title: 'Quản trị hệ thống (Chủ sở hữu)',
+    active: true,
+    addedBy: 'Hệ thống gốc',
+    isMaster: true,
+  });
 
-  if (firebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, ACCESS_COLLECTION, cleanEmail), {
-        email: cleanEmail,
-        role: ROLES.TEACHER,
-        active: true,
-        addedBy: firestoreAddedBy,
-        addedAt: serverTimestamp(),
+  // Nạp toàn bộ subAdmins và shared
+  for (const item of [...localSubAdmins, ...localShared, ...remoteAdmins, ...remoteAccess]) {
+    const email = (item.email || item.id || '').trim().toLowerCase();
+    if (!email || email.includes('giaovien@gmail.com') || email === 'quản trị hệ thống (ẩn danh)') continue;
+
+    if (!accountMap.has(email)) {
+      accountMap.set(email, {
+        id: item.id || `acc-${email}`,
+        email,
+        role: ROLES.SUB_ADMIN, // Tất cả đều có quyền Admin
+        title: item.title || 'Quản trị viên (Toàn quyền)',
+        active: item.active !== false,
+        addedBy: item.addedBy || 'Quản trị hệ thống',
+        isMaster: email === 'thaytiensy@gmail.com',
       });
-    } catch {}
+    }
   }
 
-  const currentList = getLocalSharedGmails();
-  if (currentList.some((item) => item.email === cleanEmail)) {
-    return { success: false, message: 'Địa chỉ Gmail này đã được cấp quyền trước đó.' };
-  }
-  const updated = [...currentList, { id: `local-${Date.now()}`, email: cleanEmail, role: ROLES.TEACHER, active: true, addedBy: localAddedBy }];
-  saveLocalSharedGmails(updated);
-  return { success: true, message: `Đã cấp quyền sử dụng cho ${cleanEmail}.` };
+  const result = Array.from(accountMap.values());
+  setCachedData(CACHE_KEY_UNIFIED_ACCOUNTS, result);
+  saveStableCheckpoint(result);
+  return result;
 }
 
-export async function removeSharedGmail(email) {
-  const cleanEmail = (email || '').trim().toLowerCase();
-  if (firebaseConfigured && db) {
-    try { await deleteDoc(doc(db, ACCESS_COLLECTION, cleanEmail)); } catch {}
-  }
-  const currentList = getLocalSharedGmails();
-  const updated = currentList.filter((item) => (item.email || '').toLowerCase() !== cleanEmail);
-  saveLocalSharedGmails(updated);
-  return { success: true };
+export async function getSharedGmails() {
+  const unified = await getUnifiedAccounts();
+  return unified;
 }
 
 export async function getAdminRoles() {
-  const currentSession = getCurrentSession();
-  let remoteRoles = [];
-  if (firebaseConfigured && db) {
-    try {
-      const snapshot = await getDocs(collection(db, ADMIN_COLLECTION));
-      if (!snapshot.empty) {
-        remoteRoles = snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
-      }
-    } catch {}
-  }
-  const localSubAdmins = getLocalSubAdmins();
-  const mergedMap = new Map();
-  if (currentSession?.role === ROLES.SUPER_ADMIN && currentSession.email) {
-    mergedMap.set(currentSession.email.toLowerCase(), {
-      id: 'system-admin',
-      email: 'Quản trị hệ thống (Ẩn danh)',
-      role: ROLES.SUPER_ADMIN,
-      title: 'Quản trị hệ thống (Ẩn danh)',
-      active: true,
-    });
-  }
-  for (const item of [...localSubAdmins, ...remoteRoles]) {
-    const key = (item.email || '').trim().toLowerCase();
-    if (!key) continue;
-    if (!mergedMap.has(key)) {
-      const normalized = item.role === ROLES.SUPER_ADMIN
-        ? { ...item, email: 'Quản trị hệ thống (Ẩn danh)', title: 'Quản trị hệ thống (Ẩn danh)' }
-        : item;
-      mergedMap.set(key, normalized);
+  const unified = await getUnifiedAccounts();
+  return unified;
+}
+
+/**
+ * Cấp quyền Admin cho 1 hoặc nhiều tài khoản (hỗ trợ nhập email, URL, link chia sẻ)
+ * Được bảo vệ bằng Transaction Lock, Cache Invalidation, Risk Analysis và Audit Logging
+ */
+export async function grantAdminAccessSmart(rawInput, customTitle = 'Quản trị viên') {
+  return withTransactionLock('grant_admin_access', async () => {
+    const extracted = extractCanonicalEmails(rawInput);
+    if (extracted.error || extracted.validEmails.length === 0) {
+      return { success: false, message: extracted.error || 'Không tìm thấy địa chỉ Gmail hợp lệ!' };
     }
-  }
-  return Array.from(mergedMap.values());
-}
 
-export async function updateAdminRoleStatus(idOrEmail, active) {
-  const cleanKey = String(idOrEmail || '').trim().toLowerCase();
-  if (firebaseConfigured && db && cleanKey.includes('@')) {
-    try {
-      await setDoc(doc(db, ADMIN_COLLECTION, cleanKey), { active: Boolean(active) }, { merge: true });
-    } catch {}
-  }
-  const updated = getLocalSubAdmins().map(item =>
-    (item.id === idOrEmail || (item.email || '').toLowerCase() === cleanKey)
-      ? { ...item, active: Boolean(active) }
-      : item
-  );
-  saveLocalSubAdmins(updated);
-  return { success: true };
-}
+    const currentSession = getCurrentSession();
+    const operator = currentSession?.email || 'Quản trị hệ thống';
+    const subAdmins = getLocalSubAdmins();
+    const currentUnified = await getUnifiedAccounts();
+    saveStableCheckpoint(currentUnified);
 
-export async function addSubAdmin(email, title = 'Quản trị viên') {
-  const val = validateEmail(email);
-  if (!val.valid) return { success: false, message: val.error || 'Gmail không đúng định dạng!' };
-  const cleanEmail = val.email;
-  const currentSession = getCurrentSession();
-  const isAnonAdmin = Boolean(currentSession?.isAnonymous || currentSession?.role === ROLES.SUPER_ADMIN);
-  const firestoreAddedBy = auth?.currentUser?.email?.trim().toLowerCase() || currentSession?.email || 'Quản trị hệ thống';
-  const localAddedBy = isAnonAdmin ? 'Quản trị hệ thống' : firestoreAddedBy;
-  const subAdmins = getLocalSubAdmins();
-  if (currentSession?.email?.toLowerCase() === cleanEmail || subAdmins.some(s => (s.email || '').toLowerCase() === cleanEmail)) {
-    return { success: false, message: 'Tài khoản này đã có quyền quản trị.' };
-  }
-  if (firebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, ADMIN_COLLECTION, cleanEmail), {
-        email: cleanEmail,
-        role: ROLES.SUB_ADMIN,
-        title: title || 'Quản trị viên',
-        active: true,
-        addedBy: firestoreAddedBy,
-        addedAt: serverTimestamp(),
+    const addedList = [];
+    const skippedList = [];
+
+    for (const email of extracted.validEmails) {
+      // Đánh giá rủi ro
+      const risk = evaluateAccessRisk({
+        targetEmail: email,
+        currentOperatorEmail: operator,
+        existingList: currentUnified,
       });
-    } catch {}
-  }
-  const updated = [...subAdmins, { id: `sub-${Date.now()}`, email: cleanEmail, role: ROLES.SUB_ADMIN, title: title || 'Quản trị viên', active: true, addedBy: localAddedBy }];
-  saveLocalSubAdmins(updated);
-  return { success: true, message: `Đã cấp quyền ${title || 'Quản trị viên'} cho ${cleanEmail}.` };
+
+      if (risk.hasRisk && risk.level === 'CRITICAL') {
+        skippedList.push(`${email} (${risk.message})`);
+        continue;
+      }
+
+      // Lưu Firestore nếu có
+      if (firebaseConfigured && db) {
+        try {
+          await setDoc(doc(db, ADMIN_COLLECTION, email), {
+            email,
+            role: ROLES.SUB_ADMIN,
+            title: customTitle || 'Quản trị viên',
+            active: true,
+            addedBy: operator,
+            addedAt: serverTimestamp(),
+          });
+          await setDoc(doc(db, ACCESS_COLLECTION, email), {
+            email,
+            role: ROLES.SUB_ADMIN,
+            active: true,
+            addedBy: operator,
+            addedAt: serverTimestamp(),
+          });
+        } catch {}
+      }
+
+      // Lưu local
+      const isExisted = subAdmins.some((s) => (s.email || '').toLowerCase() === email);
+      if (!isExisted) {
+        subAdmins.push({
+          id: `sub-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          email,
+          role: ROLES.SUB_ADMIN,
+          title: customTitle || 'Quản trị viên',
+          active: true,
+          addedBy: operator,
+        });
+      }
+      addedList.push(email);
+
+      // Ghi nhật ký kiểm toán
+      logAccessEvent({
+        action: 'GRANT_ADMIN_ACCESS',
+        targetEmail: email,
+        operator,
+        status: 'SUCCESS',
+        details: `Cấp quyền Admin Maximum cho ${email}`,
+      });
+    }
+
+    saveLocalSubAdmins(subAdmins);
+    saveLocalSharedGmails(subAdmins);
+    invalidateCache();
+
+    let message = '';
+    if (addedList.length > 0) {
+      message = `Đã cấp quyền Admin (Maximum Pro) thành công cho: ${addedList.join(', ')}.`;
+    }
+    if (skippedList.length > 0) {
+      message += ` Bỏ qua: ${skippedList.join(', ')}.`;
+    }
+
+    return {
+      success: addedList.length > 0,
+      addedCount: addedList.length,
+      message: message || 'Không có tài khoản nào được thêm mới.',
+    };
+  });
 }
 
+export async function addSubAdmin(rawInput, title = 'Quản trị viên') {
+  return grantAdminAccessSmart(rawInput, title);
+}
+
+export async function addSharedGmail(rawInput) {
+  return grantAdminAccessSmart(rawInput, 'Quản trị viên');
+}
+
+/**
+ * Cập nhật trạng thái Khóa / Kích hoạt tài khoản
+ */
+export async function updateAdminRoleStatus(idOrEmail, active) {
+  return withTransactionLock(`toggle_status_${idOrEmail}`, async () => {
+    const cleanKey = String(idOrEmail || '').trim().toLowerCase();
+    const currentSession = getCurrentSession();
+    const operator = currentSession?.email || 'Quản trị hệ thống';
+
+    if (cleanKey === 'thaytiensy@gmail.com') {
+      return { success: false, message: 'Không thể khóa tài khoản Quản trị hệ thống gốc!' };
+    }
+
+    if (firebaseConfigured && db && cleanKey.includes('@')) {
+      try {
+        await setDoc(doc(db, ADMIN_COLLECTION, cleanKey), { active: Boolean(active) }, { merge: true });
+        await setDoc(doc(db, ACCESS_COLLECTION, cleanKey), { active: Boolean(active) }, { merge: true });
+      } catch {}
+    }
+
+    const updated = getLocalSubAdmins().map((item) =>
+      item.id === idOrEmail || (item.email || '').toLowerCase() === cleanKey
+        ? { ...item, active: Boolean(active) }
+        : item
+    );
+    saveLocalSubAdmins(updated);
+    saveLocalSharedGmails(updated);
+    invalidateCache();
+
+    logAccessEvent({
+      action: active ? 'ACTIVATE_ADMIN' : 'SUSPEND_ADMIN',
+      targetEmail: cleanKey,
+      operator,
+      status: 'SUCCESS',
+      details: `${active ? 'Kích hoạt' : 'Tạm khóa'} tài khoản ${cleanKey}`,
+    });
+
+    return { success: true, message: `Đã ${active ? 'kích hoạt' : 'tạm khóa'} ${cleanKey}.` };
+  });
+}
+
+/**
+ * Xóa/Thu hồi quyền của một tài khoản
+ */
 export async function removeSubAdmin(idOrEmail) {
-  const cleanKey = String(idOrEmail || '').trim().toLowerCase();
-  if (firebaseConfigured && db && cleanKey.includes('@')) {
-    try { await deleteDoc(doc(db, ADMIN_COLLECTION, cleanKey)); } catch {}
+  return withTransactionLock(`remove_admin_${idOrEmail}`, async () => {
+    const cleanKey = String(idOrEmail || '').trim().toLowerCase();
+    const currentSession = getCurrentSession();
+    const operator = currentSession?.email || 'Quản trị hệ thống';
+
+    if (cleanKey === 'thaytiensy@gmail.com') {
+      return { success: false, message: 'Không thể xóa tài khoản Quản trị hệ thống gốc!' };
+    }
+
+    if (firebaseConfigured && db && cleanKey.includes('@')) {
+      try {
+        await deleteDoc(doc(db, ADMIN_COLLECTION, cleanKey));
+        await deleteDoc(doc(db, ACCESS_COLLECTION, cleanKey));
+      } catch {}
+    }
+
+    const filtered = getLocalSubAdmins().filter(
+      (s) => s.id !== idOrEmail && (s.email || '').toLowerCase() !== cleanKey
+    );
+    saveLocalSubAdmins(filtered);
+    saveLocalSharedGmails(filtered);
+    invalidateCache();
+
+    logAccessEvent({
+      action: 'REVOKE_ADMIN',
+      targetEmail: cleanKey,
+      operator,
+      status: 'SUCCESS',
+      details: `Thu hồi quyền quản trị của ${cleanKey}`,
+    });
+
+    return { success: true, message: `Đã thu hồi quyền của ${cleanKey}.` };
+  });
+}
+
+export async function removeSharedGmail(email) {
+  return removeSubAdmin(email);
+}
+
+/**
+ * Nút quay lại trạng thái ổn định nhất (Rollback Checkpoint)
+ */
+export async function rollbackToStableCheckpoint() {
+  const checkpoint = getLatestStableCheckpoint();
+  if (!checkpoint?.data || !Array.isArray(checkpoint.data)) {
+    return { success: false, message: 'Chưa có bản ghi điểm khôi phục ổn định trước đó!' };
   }
-  saveLocalSubAdmins(getLocalSubAdmins().filter(s => s.id !== idOrEmail && (s.email || '').toLowerCase() !== cleanKey));
-  return { success: true, message: 'Đã thu hồi quyền quản trị.' };
+
+  saveLocalSubAdmins(checkpoint.data);
+  saveLocalSharedGmails(checkpoint.data);
+  invalidateCache();
+
+  logAccessEvent({
+    action: 'ROLLBACK_CHECKPOINT',
+    targetEmail: 'SYSTEM',
+    operator: getCurrentSession()?.email || 'Quản trị hệ thống',
+    status: 'SUCCESS',
+    details: `Khôi phục về trạng thái ổn định lúc ${checkpoint.timestamp}`,
+  });
+
+  return {
+    success: true,
+    message: `Đã khôi phục thành công danh sách phân quyền về điểm ổn định (${checkpoint.timestamp}).`,
+  };
 }

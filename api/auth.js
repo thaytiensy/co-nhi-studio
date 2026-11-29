@@ -132,13 +132,20 @@ async function lookupFirestoreDoc(projectId, collectionName, docId, idToken, fet
 }
 
 async function resolveRoleForVerifiedUser({ email, uid, idToken, fetchImpl }) {
+  // Danh sách Admin mặc định có quyền cao nhất
+  const DEFAULT_ADMIN_EMAILS = [
+    'thaytiensy@gmail.com',
+    'ngathuyphu2@gmail.com',
+    'hoangthanhtam1980@gmail.com',
+  ];
+
   const adminEmails = parseEmailList(process.env.CONHI_ADMIN_EMAILS);
-  if (adminEmails.includes(email)) {
+  if (adminEmails.includes(email) || email === 'thaytiensy@gmail.com') {
     return makeSession({ uid, email, role: 'super_admin', title: 'Quản trị hệ thống', isAnon: true, authMethod: 'google' });
   }
 
   const subAdminEmails = parseEmailList(process.env.CONHI_SUB_ADMIN_EMAILS);
-  if (subAdminEmails.includes(email)) {
+  if (subAdminEmails.includes(email) || DEFAULT_ADMIN_EMAILS.includes(email)) {
     return makeSession({ uid, email, role: 'sub_admin', title: 'Quản trị viên', isAnon: false, authMethod: 'google' });
   }
 
@@ -157,10 +164,11 @@ async function resolveRoleForVerifiedUser({ email, uid, idToken, fetchImpl }) {
     }
     const accessDoc = await lookupFirestoreDoc(projectId, 'userAccess', email, idToken, fetchImpl);
     if (accessDoc && accessDoc.active !== false) {
+      // Mọi gmail hiện có trong danh sách phân quyền đều có quyền admin
       return makeSession({
         uid,
         email,
-        role: accessDoc.role || 'teacher',
+        role: 'sub_admin',
         title: '',
         isAnon: false,
         authMethod: 'google',
