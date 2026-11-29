@@ -124,6 +124,17 @@ PERIODIC_COMMENTS_BANK.CK1 = PERIODIC_COMMENTS_BANK.CK;
  * @param {Object} levels { requirement, technique, creativity, presentation }
  * @returns {'T' | 'H' | 'C'}
  */
+/**
+ * Quyết định có nên tự động điền tên học sinh đầu tiên trong lớp vào ô "Cam Chấm Tranh" hay không.
+ * Không tự điền khi Thầy/Cô đang tự tay sửa tên (isManualEntry) — nếu không, điểm sẽ bị
+ * chuyển nhầm sang học sinh đầu danh sách thay vì học sinh đang được gõ/chọn thật.
+ */
+export function shouldAutoSelectFirstStudent({ isManualEntry, students, selectedStudentId }) {
+  if (isManualEntry) return false;
+  if (!Array.isArray(students) || students.length === 0) return false;
+  return !students.some(s => s.id === selectedStudentId);
+}
+
 export function calculateRubricLevel({ requirement = 3, technique = 3, creativity = 2, presentation = 2 } = {}) {
   const req = Number(requirement) || 1;
   const tech = Number(technique) || 1;

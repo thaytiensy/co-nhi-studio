@@ -18,11 +18,12 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { speechService } from '../../utils/speechService';
-import { 
-  calculateRubricLevel, 
-  saveCameraEvaluationToSmas, 
-  readSmasData, 
-  DEFAULT_TEACHING_CLASSES 
+import {
+  calculateRubricLevel,
+  saveCameraEvaluationToSmas,
+  readSmasData,
+  DEFAULT_TEACHING_CLASSES,
+  shouldAutoSelectFirstStudent
 } from '../../utils/smasEvaluationBridge.js';
 import { showToast } from '../../utils/toastService';
 
@@ -48,6 +49,8 @@ export default function ArtCameraRubric({
   });
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [studentName, setStudentName] = useState('');
+  // Đánh dấu khi Thầy/Cô tự tay sửa tên, để không bị effect tự động ghi đè lại tên em học sinh đầu danh sách
+  const isManualNameEntryRef = useRef(false);
   const [evaluationPeriod, setEvaluationPeriod] = useState('TX'); // 'TX' | 'GK' | 'CK'
   const [selectedWeek, setSelectedWeek] = useState(1);
 
@@ -104,29 +107,34 @@ export default function ArtCameraRubric({
     return sClass.toLowerCase() === curClass.toLowerCase();
   });
 
-  // Tự động đồng bộ học sinh đầu tiên trong lớp nếu chưa chọn hoặc khi đổi lớp
+  // Tự động đồng bộ học sinh đầu tiên trong lớp khi mới vào hoặc khi đổi lớp.
+  // Không chạy khi Thầy/Cô đang tự tay sửa tên (tránh ghi đè sai sang học sinh khác khi lưu điểm).
   useEffect(() => {
-    if (studentsInSelectedClass.length > 0) {
-      const match = studentsInSelectedClass.find(s => s.id === selectedStudentId);
-      if (!match) {
-        const first = studentsInSelectedClass[0];
-        setSelectedStudentId(first.id);
-        setStudentName(first.name);
-        if (first.level === 'T') {
-          setRubricLevels({ requirement: 3, technique: 3, creativity: 3, presentation: 2 });
-        } else if (first.level === 'C') {
-          setRubricLevels({ requirement: 2, technique: 1, creativity: 1, presentation: 1 });
-        } else {
-          setRubricLevels({ requirement: 3, technique: 2, creativity: 2, presentation: 2 });
-        }
+    if (!shouldAutoSelectFirstStudent({
+      isManualEntry: isManualNameEntryRef.current,
+      students: studentsInSelectedClass,
+      selectedStudentId
+    })) {
+      if (studentsInSelectedClass.length === 0 && !selectedStudentId && !studentName) {
+        setStudentName('Học sinh');
       }
-    } else if (!selectedStudentId && !studentName) {
-      setStudentName('Học sinh');
+      return;
     }
-  }, [studentsInSelectedClass, selectedStudentId, studentName]);
+    const first = studentsInSelectedClass[0];
+    setSelectedStudentId(first.id);
+    setStudentName(first.name);
+    if (first.level === 'T') {
+      setRubricLevels({ requirement: 3, technique: 3, creativity: 3, presentation: 2 });
+    } else if (first.level === 'C') {
+      setRubricLevels({ requirement: 2, technique: 1, creativity: 1, presentation: 1 });
+    } else {
+      setRubricLevels({ requirement: 3, technique: 2, creativity: 2, presentation: 2 });
+    }
+  }, [studentsInSelectedClass, selectedStudentId]);
 
   // Tự động cập nhật tên học sinh khi chọn từ danh sách
   const handleSelectStudentFromList = (stId) => {
+    isManualNameEntryRef.current = false;
     setSelectedStudentId(stId);
     if (!stId) return;
     const found = studentsInSelectedClass.find(s => s.id === stId);
@@ -846,6 +854,7 @@ export default function ArtCameraRubric({
                 value={selectedClass.replace(/^Lớp\s+/i, '')}
                 onChange={(e) => {
                   const newCls = e.target.value;
+                  isManualNameEntryRef.current = false;
                   setSelectedClass(newCls);
                   setSelectedStudentId('');
                 }}
@@ -947,6 +956,7 @@ export default function ArtCameraRubric({
               type="text"
               value={studentName}
               onChange={(e) => {
+                isManualNameEntryRef.current = true;
                 setStudentName(e.target.value);
                 setSelectedStudentId('');
               }}
