@@ -133,14 +133,15 @@ async function lookupFirestoreDoc(projectId, collectionName, docId, idToken, fet
 
 async function resolveRoleForVerifiedUser({ email, uid, idToken, fetchImpl }) {
   // Danh sách Admin mặc định có quyền cao nhất
+  const MASTER_ADMIN_EMAILS = ['thaytiensy@gmail.com', 'dotiensy.8785@gmail.com'];
   const DEFAULT_ADMIN_EMAILS = [
-    'thaytiensy@gmail.com',
+    ...MASTER_ADMIN_EMAILS,
     'ngathuyphu2@gmail.com',
     'hoangthanhtam1980@gmail.com',
   ];
 
   const adminEmails = parseEmailList(process.env.CONHI_ADMIN_EMAILS);
-  if (adminEmails.includes(email) || email === 'thaytiensy@gmail.com') {
+  if (adminEmails.includes(email) || MASTER_ADMIN_EMAILS.includes(email)) {
     return makeSession({ uid, email, role: 'super_admin', title: 'Quản trị hệ thống', isAnon: true, authMethod: 'google' });
   }
 

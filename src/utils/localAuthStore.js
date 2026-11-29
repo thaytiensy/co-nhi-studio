@@ -14,12 +14,14 @@ if (typeof window !== 'undefined') {
 // Danh sách các tài khoản Admin mặc định có quyền cao nhất (Maximum Pro)
 export const INITIAL_SUB_ADMINS = [
   { id: 'sub-thaytiensy', email: 'thaytiensy@gmail.com', role: 'sub_admin', title: 'Quản trị viên Cấp cao', active: true, addedBy: 'Quản trị hệ thống' },
+  { id: 'sub-dotiensy', email: 'dotiensy.8785@gmail.com', role: 'sub_admin', title: 'Quản trị viên Cấp cao', active: true, addedBy: 'Quản trị hệ thống' },
   { id: 'sub-ngathuyphu2', email: 'ngathuyphu2@gmail.com', role: 'sub_admin', title: 'Quản trị viên', active: true, addedBy: 'Quản trị hệ thống' },
   { id: 'sub-hoangthanhtam', email: 'hoangthanhtam1980@gmail.com', role: 'sub_admin', title: 'Quản trị viên', active: true, addedBy: 'Quản trị hệ thống' },
 ];
 
 export const INITIAL_SEEDED_GMAILS = [
   { id: 'seed-thaytiensy', email: 'thaytiensy@gmail.com', role: 'sub_admin', active: true, addedBy: 'Quản trị hệ thống' },
+  { id: 'seed-dotiensy', email: 'dotiensy.8785@gmail.com', role: 'sub_admin', active: true, addedBy: 'Quản trị hệ thống' },
   { id: 'seed-ngathuyphu2', email: 'ngathuyphu2@gmail.com', role: 'sub_admin', active: true, addedBy: 'Quản trị hệ thống' },
   { id: 'seed-hoangthanhtam', email: 'hoangthanhtam1980@gmail.com', role: 'sub_admin', active: true, addedBy: 'Quản trị hệ thống' },
 ];

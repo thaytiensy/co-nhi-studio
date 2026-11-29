@@ -220,11 +220,11 @@ export function evaluateAccessRisk({ targetEmail, currentOperatorEmail, existing
   }
 
   // Rủi ro 2: Thao tác vào tài khoản quản trị hệ thống gốc
-  if (cleanTarget === 'thaytiensy@gmail.com') {
+  if (['thaytiensy@gmail.com', 'dotiensy.8785@gmail.com'].includes(cleanTarget)) {
     return {
       hasRisk: true,
       level: 'HIGH',
-      message: 'Tài khoản thaytiensy@gmail.com là Quản trị hệ thống cấp cao nhất, luôn được bảo vệ!',
+      message: `Tài khoản ${cleanTarget} là Quản trị hệ thống cấp cao nhất, luôn được bảo vệ!`,
     };
   }
 

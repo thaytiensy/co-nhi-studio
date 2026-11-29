@@ -34,6 +34,7 @@ export {
 const ACCESS_COLLECTION = 'userAccess';
 const ADMIN_COLLECTION = 'adminRoles';
 const CACHE_KEY_UNIFIED_ACCOUNTS = 'conhi_unified_accounts_cache';
+const MASTER_ADMIN_EMAILS = ['thaytiensy@gmail.com', 'dotiensy.8785@gmail.com'];
 
 const ACCESS_ERRORS = {
   'auth/network-request-failed': 'Không kết nối được dịch vụ Google/Firebase. Kiểm tra mạng rồi thử lại.',
@@ -219,15 +220,17 @@ export async function getUnifiedAccounts(forceRefresh = false) {
 
   // Nạp super_admin
   const currentSession = getCurrentSession();
-  accountMap.set('thaytiensy@gmail.com', {
-    id: 'admin-master',
-    email: 'thaytiensy@gmail.com',
-    role: ROLES.SUPER_ADMIN,
-    title: 'Quản trị hệ thống (Chủ sở hữu)',
-    active: true,
-    addedBy: 'Hệ thống gốc',
-    isMaster: true,
-  });
+  for (const masterEmail of MASTER_ADMIN_EMAILS) {
+    accountMap.set(masterEmail, {
+      id: `admin-master-${masterEmail}`,
+      email: masterEmail,
+      role: ROLES.SUPER_ADMIN,
+      title: 'Quản trị hệ thống (Chủ sở hữu)',
+      active: true,
+      addedBy: 'Hệ thống gốc',
+      isMaster: true,
+    });
+  }
 
   // Nạp toàn bộ subAdmins và shared
   for (const item of [...localSubAdmins, ...localShared, ...remoteAdmins, ...remoteAccess]) {
@@ -242,7 +245,7 @@ export async function getUnifiedAccounts(forceRefresh = false) {
         title: item.title || 'Quản trị viên (Toàn quyền)',
         active: item.active !== false,
         addedBy: item.addedBy || 'Quản trị hệ thống',
-        isMaster: email === 'thaytiensy@gmail.com',
+        isMaster: MASTER_ADMIN_EMAILS.includes(email),
       });
     }
   }
@@ -378,7 +381,7 @@ export async function updateAdminRoleStatus(idOrEmail, active) {
     const currentSession = getCurrentSession();
     const operator = currentSession?.email || 'Quản trị hệ thống';
 
-    if (cleanKey === 'thaytiensy@gmail.com') {
+    if (MASTER_ADMIN_EMAILS.includes(cleanKey)) {
       return { success: false, message: 'Không thể khóa tài khoản Quản trị hệ thống gốc!' };
     }
 
@@ -419,7 +422,7 @@ export async function removeSubAdmin(idOrEmail) {
     const currentSession = getCurrentSession();
     const operator = currentSession?.email || 'Quản trị hệ thống';
 
-    if (cleanKey === 'thaytiensy@gmail.com') {
+    if (MASTER_ADMIN_EMAILS.includes(cleanKey)) {
       return { success: false, message: 'Không thể xóa tài khoản Quản trị hệ thống gốc!' };
     }
 
