@@ -11,7 +11,7 @@ import {
 import { buildCloudSyncPayload } from '../src/utils/firebaseDatabaseService.js';
 
 test('Wave 2 - Kế hoạch bài dạy cả 5 khối đều bắt đầu từ Tuần 1 và đủ chủ đề SGK Kết nối tri thức', () => {
-  const expectedCounts = { 1: 9, 2: 8, 3: 10, 4: 8, 5: 8 };
+  const expectedCounts = { 1: 9, 2: 10, 3: 10, 4: 8, 5: 8 };
   for (const [gradeStr, expectedLen] of Object.entries(expectedCounts)) {
     const grade = Number(gradeStr);
     const plans = DEFAULT_PLANS.filter((p) => Number(p.grade) === grade);
@@ -22,7 +22,7 @@ test('Wave 2 - Kế hoạch bài dạy cả 5 khối đều bắt đầu từ Tu
       assert.ok(plan.title.startsWith(`Chủ đề ${idx + 1}:`), `Khối ${grade} phải đúng thứ tự Chủ đề ${idx + 1}`);
     });
   }
-  assert.equal(DEFAULT_PLANS.length, 43);
+  assert.equal(DEFAULT_PLANS.length, 45);
 });
 
 test('Wave 2 - KPI Tổng Quan đọc trực tiếp từ danh sách Sổ Điểm SMAS thật (không hiển thị số ảo 16 HS)', () => {
