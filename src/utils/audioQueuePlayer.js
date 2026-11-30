@@ -1,9 +1,11 @@
-// Quản lý hàng đợi âm thanh HTML5 Audio cho SpeechService với độ trễ siêu ngắn 0.3s
+// Quản lý hàng đợi âm thanh HTML5 Audio cho SpeechService với độ trễ siêu ngắn ~0.2s
 export class AudioQueuePlayer {
   constructor() {
     this.currentAudio = null;
     this.playbackId = 0;
     this.fastTimer = null;
+    this.prefetchedUrl = null;
+    this.prefetchedAudio = null;
   }
 
   stop() {
@@ -22,10 +24,15 @@ export class AudioQueuePlayer {
   }
 
   playChunk({ chunkText, voiceParam, rate, onEnded, onError }) {
+    const url = `/api/tts?text=${encodeURIComponent(chunkText)}&voice=${voiceParam}`;
+    // Tái sử dụng âm thanh đã tiền nạp từ trước (nếu trùng khớp) để gần như không có khoảng nghỉ khi chuyển sang đoạn tiếp theo
+    const reusedAudio = this.prefetchedUrl === url ? this.prefetchedAudio : null;
+    this.prefetchedUrl = null;
+    this.prefetchedAudio = null;
+
     this.stop();
     const pid = this.playbackId;
-    const url = `/api/tts?text=${encodeURIComponent(chunkText)}&voice=${voiceParam}`;
-    const audio = new Audio(url);
+    const audio = reusedAudio || new Audio(url);
     audio.playbackRate = rate || 1.0;
     this.currentAudio = audio;
 
@@ -87,8 +94,11 @@ export class AudioQueuePlayer {
     if (!nextChunkText || typeof window === 'undefined') return;
     try {
       const nextUrl = `/api/tts?text=${encodeURIComponent(nextChunkText)}&voice=${voiceParam}`;
+      if (this.prefetchedUrl === nextUrl) return;
       const prefetch = new Audio(nextUrl);
       prefetch.preload = 'auto';
+      this.prefetchedUrl = nextUrl;
+      this.prefetchedAudio = prefetch;
     } catch {}
   }
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Bug,
   Check,
   CheckCircle2,
   Copy,
@@ -33,6 +34,11 @@ import {
   ROLES,
   getAccessErrorMessage,
 } from '../../utils/adminAuthService.js';
+import {
+  fetchRecentErrorReports,
+  deleteErrorReport,
+  clearAllErrorReports,
+} from '../../utils/errorReportingService.js';
 
 export default function AdminModal({ isOpen, onClose, onLogout, session }) {
   const [accounts, setAccounts] = useState([]);
@@ -46,6 +52,8 @@ export default function AdminModal({ isOpen, onClose, onLogout, session }) {
   const [copiedEmail, setCopiedEmail] = useState('');
   const [showAuditLogs, setShowAuditLogs] = useState(false);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [showErrorReports, setShowErrorReports] = useState(false);
+  const [errorReports, setErrorReports] = useState([]);
 
   // Bóc tách trước email từ nội dung người dùng đang nhập
   const emailPreview = React.useMemo(() => {
@@ -61,6 +69,7 @@ export default function AdminModal({ isOpen, onClose, onLogout, session }) {
       const list = await getUnifiedAccounts(forceRefresh);
       setAccounts(list);
       setAuditLogs(getAccessAuditLogs());
+      setErrorReports(await fetchRecentErrorReports(50));
     } catch (error) {
       setErrorMsg(getAccessErrorMessage(error));
     } finally {
@@ -174,6 +183,29 @@ export default function AdminModal({ isOpen, onClose, onLogout, session }) {
     }
   };
 
+  // Xóa một báo cáo lỗi đã xử lý xong
+  const handleDeleteReport = async (id) => {
+    const res = await deleteErrorReport(id);
+    if (res.success) {
+      setErrorReports((prev) => prev.filter((r) => r.id !== id));
+    } else {
+      setErrorMsg('Không thể xóa báo cáo lỗi này.');
+    }
+  };
+
+  // Xóa sạch toàn bộ báo cáo lỗi sau khi Thầy/Cô đã xử lý
+  const handleClearAllReports = async () => {
+    if (errorReports.length === 0) return;
+    if (!window.confirm(`Xác nhận xóa toàn bộ ${errorReports.length} báo cáo lỗi đã ghi nhận?`)) return;
+    const ok = await clearAllErrorReports(errorReports.map((r) => r.id));
+    if (ok) {
+      setErrorReports([]);
+    } else {
+      setErrorMsg('Không thể xóa hết các báo cáo lỗi.');
+      setErrorReports(await fetchRecentErrorReports(50));
+    }
+  };
+
   // Sao chép link truy cập nhanh kèm email
   const handleCopyQuickLink = async (targetEmail = '') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://co-nhi-studio.vercel.app';
@@ -262,6 +294,19 @@ export default function AdminModal({ isOpen, onClose, onLogout, session }) {
             >
               <History className="w-3 h-3" />
               <span>Nhật ký</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowErrorReports(!showErrorReports)}
+              title="Các lỗi ứng dụng tự động ghi nhận được trong lúc người dùng sử dụng"
+              className={`px-2 py-1 rounded-lg border font-bold flex items-center gap-1 transition cursor-pointer shadow-2xs ${
+                showErrorReports
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bug className="w-3 h-3" />
+              <span>Báo lỗi{errorReports.length > 0 ? ` (${errorReports.length})` : ''}</span>
             </button>
           </div>
         </div>
@@ -392,6 +437,66 @@ export default function AdminModal({ isOpen, onClose, onLogout, session }) {
                       <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold shrink-0">
                         {log.status}
                       </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Giao diện Báo Lỗi Tự Động Từ Người Dùng */}
+          {showErrorReports ? (
+            <div className="border border-rose-200 rounded-2xl p-3 bg-rose-50/40 space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span className="flex items-center gap-1.5">
+                  <Bug className="w-4 h-4 text-rose-600" />
+                  <span>Lỗi Ứng Dụng Tự Động Ghi Nhận ({errorReports.length})</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {errorReports.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllReports}
+                      className="text-rose-600 hover:underline cursor-pointer font-bold"
+                    >
+                      Xóa tất cả
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowErrorReports(false)}
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+              <div className="max-h-72 overflow-y-auto space-y-1.5 text-[11px] pr-1">
+                {errorReports.length === 0 ? (
+                  <p className="text-center text-slate-400 py-4">Chưa ghi nhận lỗi nào từ người dùng. Ứng dụng đang hoạt động ổn định!</p>
+                ) : (
+                  errorReports.map((report) => (
+                    <div
+                      key={report.id}
+                      className="p-2.5 bg-white border border-rose-200 rounded-xl space-y-1"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-mono font-bold text-rose-800 break-all">{report.message || 'Lỗi không rõ nội dung'}</p>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReport(report.id)}
+                          className="text-slate-400 hover:text-rose-600 shrink-0 cursor-pointer"
+                          title="Xóa báo cáo này"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="text-slate-500 flex items-center gap-2 flex-wrap text-[10px]">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-bold">{report.context || report.severity}</span>
+                        <span>{report.userEmail || 'khách'}</span>
+                        <span>•</span>
+                        <span>{report.createdAt?.toDate ? report.createdAt.toDate().toLocaleString('vi-VN') : 'vừa xong'}</span>
+                      </div>
                     </div>
                   ))
                 )}

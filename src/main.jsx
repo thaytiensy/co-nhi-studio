@@ -2,6 +2,9 @@ import React, { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { initGlobalErrorReporting, reportError } from './utils/errorReportingService.js'
+
+initGlobalErrorReporting();
 
 class GlobalErrorBoundary extends React.Component {
   constructor(props) {
@@ -15,6 +18,12 @@ class GlobalErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('[GlobalErrorBoundary] Bắt lỗi cấp ứng dụng:', error, errorInfo);
+    reportError({
+      message: error?.message,
+      stack: error?.stack || errorInfo?.componentStack,
+      context: 'GlobalErrorBoundary',
+      severity: 'boundary',
+    });
   }
 
   handleReload = () => {

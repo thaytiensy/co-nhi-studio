@@ -39,6 +39,7 @@ import ToastContainer from './components/UI/ToastContainer';
 import { showToast } from './utils/toastService';
 import { buildStandardSlidesForPlan } from './utils/planSlideGenerator';
 import { restoreDefaultData } from './lib/storage';
+import { reportError } from './utils/errorReportingService';
 
 // Khởi tạo trang slide trắng tinh (App hoàn toàn sạch, không chứa file mẫu có sẵn)
 const BLANK_INITIAL_SLIDE = {
@@ -59,6 +60,15 @@ class AdminModalErrorBoundary extends React.Component {
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    reportError({
+      message: error?.message,
+      stack: error?.stack || errorInfo?.componentStack,
+      context: 'AdminModalErrorBoundary',
+      severity: 'boundary',
+    });
   }
 
   render() {
@@ -93,6 +103,12 @@ class SafeTabErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error('[SafeTabErrorBoundary] Caught error:', error, info);
+    reportError({
+      message: error?.message,
+      stack: error?.stack || info?.componentStack,
+      context: 'SafeTabErrorBoundary',
+      severity: 'boundary',
+    });
     try {
       if (typeof window !== 'undefined') {
         const msg = error?.message || String(error);

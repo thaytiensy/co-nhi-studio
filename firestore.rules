@@ -70,6 +70,16 @@ service cloud.firestore {
       allow delete: if isOwner() && !exists(rolePath(email));
     }
 
+    match /errorReports/{reportId} {
+      allow create: if request.resource.data.keys().hasOnly(['message', 'stack', 'context', 'severity', 'pageUrl', 'userAgent', 'userEmail', 'createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() < 1600
+        && request.resource.data.createdAt == request.time;
+      allow get, list: if isManager();
+      allow update: if false;
+      allow delete: if isManager();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
