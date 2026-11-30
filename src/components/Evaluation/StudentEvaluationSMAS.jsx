@@ -28,6 +28,7 @@ import {
   readSmasDataAsync
 } from '../../utils/smasEvaluationBridge';
 import { showToast } from '../../utils/toastService';
+import { syncStorageToFirebase } from '../../utils/firebaseDatabaseService';
 
 // Ngân hàng nhận xét môn Mĩ thuật chuẩn Thông tư 27/2020/TT-BGDĐT
 const TT27_COMMENTS_BANK = {
@@ -251,6 +252,16 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
         students
       });
     }, 300);
+    return () => clearTimeout(timer);
+  }, [hasUploadedOrSelected, className, classOptions, selectedClassFilter, semester, students]);
+
+  // Tự động đẩy Sổ điểm SMAS lên Firebase Cloud sau khi đã lưu cục bộ, để khi giáo viên đăng nhập
+  // trên máy khác vẫn thấy đúng dữ liệu đã chấm, không chỉ lưu riêng trên máy đang dùng.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !hasUploadedOrSelected) return;
+    const timer = setTimeout(() => {
+      syncStorageToFirebase().catch(() => {});
+    }, 2000);
     return () => clearTimeout(timer);
   }, [hasUploadedOrSelected, className, classOptions, selectedClassFilter, semester, students]);
 

@@ -16,6 +16,7 @@ import {
   loadPlanSlidesFromStorage
 } from './utils/storageService';
 import { setActiveUserScope, clearActiveUserScope } from './utils/userWorkspaceService';
+import { fetchStorageFromFirebase } from './utils/firebaseDatabaseService';
 
 // Lazy loading cho các module nặng nhằm tối ưu thời gian tải và giảm kích thước bundle
 const DrawingBoard = React.lazy(() => import('./components/DrawingBoard/DrawingBoard'));
@@ -809,6 +810,11 @@ export default function App() {
             setIsAuthenticated(true);
             setAuthError('');
             loadUserWorkspace(session.email);
+            // Tự động tải dữ liệu mới nhất từ Firebase Cloud ngay khi đăng nhập, để khi chuyển sang máy khác
+            // (sổ điểm SMAS, bài giảng...) không bị mất mà luôn đồng bộ theo tài khoản, không chỉ theo máy.
+            fetchStorageFromFirebase(session.email).then((result) => {
+              if (result?.success) loadUserWorkspace(session.email);
+            }).catch(() => {});
           }}
           onClearAuthError={() => setAuthError('')}
         />
