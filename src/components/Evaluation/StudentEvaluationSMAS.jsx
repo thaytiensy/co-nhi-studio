@@ -202,6 +202,8 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
 
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [exportNotice, setExportNotice] = useState('');
+  // Tập hợp mã học sinh đang được tick chọn ô vuông để sửa điểm/xóa hàng loạt theo đúng các em đã chọn
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
   const fileInputRef = useRef(null);
   const importDropdownRef = useRef(null);
   const exportDropdownRef = useRef(null);
@@ -324,6 +326,11 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     }
     return list;
   }, [students, selectedClassFilter, className, searchQuery]);
+
+  // Bỏ chọn toàn bộ ô tick khi đổi lớp hoặc đổi từ khóa tìm kiếm, tránh áp dụng nhầm vào học sinh không còn hiển thị
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [selectedClassFilter, searchQuery]);
 
   // Thống kê số liệu KPI linh hoạt theo chế độ xem (35 tuần thường xuyên hoặc tổng hợp định kỳ)
   const currentKpi = useMemo(() => {
@@ -499,12 +506,18 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     setTimeout(() => setExportNotice(''), 3000);
   };
 
-  // Xóa danh sách để nạp lại từ đầu
-  const handleResetData = () => {
-    if (students.length > 0 && !window.confirm('Thầy/Cô có chắc chắn muốn làm mới sổ nhận xét để nạp danh sách lớp khác?')) {
+  // Xóa trắng danh sách để nạp lại từ đầu. Khi thenUpload=true, mở luôn cửa sổ chọn tệp
+  // ngay sau khi xóa trắng để giáo viên tải danh sách lớp mới trong đúng 1 lượt bấm.
+  const handleResetData = (thenUpload = false) => {
+    if (students.length > 0 && !window.confirm(
+      thenUpload
+        ? 'Thầy/Cô có chắc chắn muốn xóa trắng sổ hiện tại để tải lên danh sách lớp mới? Dữ liệu cũ chưa xuất Excel sẽ không thể khôi phục.'
+        : 'Thầy/Cô có chắc chắn muốn làm mới sổ nhận xét để nạp danh sách lớp khác?'
+    )) {
       return;
     }
     setStudents([]);
+    setSelectedIds(new Set());
     setClassName('');
     setClassOptions([]);
     setSelectedClassFilter('all');
@@ -524,6 +537,9 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     });
     setExportNotice('✅ Đã làm mới sổ nhận xét. Thầy/Cô có thể tải lên danh sách lớp mới!');
     setTimeout(() => setExportNotice(''), 3000);
+    if (thenUpload) {
+      handleTriggerUpload();
+    }
   };
 
   // Mở cửa sổ chọn tệp danh sách học sinh
@@ -832,6 +848,42 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   // Xóa học sinh
   const handleDeleteStudent = (id) => {
     setStudents(prev => prev.filter(student => student.id !== id));
+    setSelectedIds(prev => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  };
+
+  // Tick chọn / bỏ chọn 1 học sinh để sửa điểm hoặc xóa hàng loạt theo đúng các ô đã chọn
+  const handleToggleSelectOne = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  // Tick chọn / bỏ chọn toàn bộ học sinh đang hiển thị (theo lớp và từ khóa tìm kiếm hiện tại)
+  const handleToggleSelectAll = () => {
+    setSelectedIds(prev => {
+      const allSelected = displayedStudents.length > 0 && displayedStudents.every(s => prev.has(s.id));
+      return allSelected ? new Set() : new Set(displayedStudents.map(s => s.id));
+    });
+  };
+
+  // Xóa hàng loạt tất cả học sinh đang được tick chọn
+  const handleDeleteSelected = () => {
+    const count = selectedIds.size;
+    if (count === 0) return;
+    if (!window.confirm(`Thầy/Cô có chắc chắn muốn xóa ${count} học sinh đã chọn? Hành động này không thể hoàn tác.`)) {
+      return;
+    }
+    setStudents(prev => prev.filter(student => !selectedIds.has(student.id)));
+    setSelectedIds(new Set());
+    setExportNotice(`🗑️ Đã xóa ${count} học sinh đã chọn!`);
+    setTimeout(() => setExportNotice(''), 3000);
   };
 
   // Sao chép 1 dòng nhận xét để dán vào Web SMAS
@@ -851,22 +903,30 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     setTimeout(() => setExportNotice(''), 3000);
   };
 
-  // Gán nhanh mức T, H, C cho lớp đang chọn
+  // Gán nhanh mức T, H, C: nếu đang tick chọn ô nào thì chỉ áp dụng đúng các em đã chọn,
+  // không chọn ô nào thì áp dụng cho toàn bộ danh sách đang hiển thị (theo lớp đang lọc) như trước.
   const handleBatchSetLevel = (lvl) => {
     const bank = TT27_COMMENTS_BANK[lvl] || TT27_COMMENTS_BANK.H;
-    const updated = students.map((st, idx) => {
-      if (selectedClassFilter !== 'all' && normalizeClassLabel(st.className || className) !== normalizeClassLabel(selectedClassFilter)) {
-        return st;
-      }
+    const useSelection = selectedIds.size > 0;
+    let bankIdx = 0;
+    const updated = students.map((st) => {
+      const inScope = useSelection
+        ? selectedIds.has(st.id)
+        : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
+      if (!inScope) return st;
+      const comment = bank[bankIdx % bank.length];
+      bankIdx++;
       return {
         ...st,
         level: lvl,
-        comment: bank[idx % bank.length],
+        comment,
         commentSource: 'generated'
       };
     });
     setStudents(updated);
-    setExportNotice(`⚡ Đã gán nhanh mức ${lvl} cho danh sách!`);
+    setExportNotice(useSelection
+      ? `⚡ Đã gán mức ${lvl} cho ${selectedIds.size} học sinh đã chọn!`
+      : `⚡ Đã gán nhanh mức ${lvl} cho danh sách!`);
     setTimeout(() => setExportNotice(''), 3000);
   };
 
@@ -1388,34 +1448,70 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                 <button
                   onClick={() => handleBatchSetLevel('T')}
                   className="px-1.5 py-0.5 text-[10.5px] font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded cursor-pointer"
-                  title="Gán tất cả học sinh đang hiển thị đạt mức T"
+                  title={selectedIds.size > 0 ? `Gán mức T cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức T'}
                 >
                   T
                 </button>
                 <button
                   onClick={() => handleBatchSetLevel('H')}
                   className="px-1.5 py-0.5 text-[10.5px] font-black text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded cursor-pointer"
-                  title="Gán tất cả học sinh đang hiển thị đạt mức H"
+                  title={selectedIds.size > 0 ? `Gán mức H cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức H'}
                 >
                   H
                 </button>
                 <button
                   onClick={() => handleBatchSetLevel('C')}
                   className="px-1.5 py-0.5 text-[10.5px] font-black text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded cursor-pointer"
-                  title="Gán tất cả học sinh đang hiển thị đạt mức C"
+                  title={selectedIds.size > 0 ? `Gán mức C cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức C'}
                 >
                   C
                 </button>
               </div>
 
+              {/* Chỉ hiện khi có học sinh đang được tick chọn ô vuông ở cột STT */}
+              {selectedIds.size > 0 && (
+                <div className="flex items-center gap-1 border-l border-slate-200 pl-1.5">
+                  <span className="px-1.5 py-0.5 text-[10.5px] font-black text-purple-700 bg-purple-50 border border-purple-200 rounded">
+                    Đã chọn {selectedIds.size}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    className="px-1.5 py-0.5 text-[10.5px] font-black text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded cursor-pointer flex items-center gap-1"
+                    title="Xóa tất cả học sinh đang được tick chọn"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span className="hidden sm:inline">Xóa Đã Chọn</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="px-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title="Bỏ chọn tất cả"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               {/* Nút Làm Mới / Nạp lại danh sách khác */}
               <button
-                onClick={handleResetData}
+                onClick={() => handleResetData(false)}
                 className="px-2 py-1 text-xs font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg transition-all ml-1 cursor-pointer flex items-center gap-1"
                 title="Làm mới sổ nhận xét để nạp danh sách lớp khác"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span className="hidden sm:inline">Nạp Lớp Khác</span>
+              </button>
+
+              {/* Nút Xóa Trắng & Tải Danh Sách Mới: xóa sạch rồi mở luôn cửa sổ chọn tệp trong 1 lượt bấm */}
+              <button
+                onClick={() => handleResetData(true)}
+                className="px-2 py-1 text-xs font-bold text-slate-500 hover:text-purple-600 hover:bg-purple-50 border border-slate-200 hover:border-purple-200 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                title="Xóa trắng sổ hiện tại và mở ngay cửa sổ chọn tệp để tải lên danh sách lớp mới"
+              >
+                <Upload className="w-3 h-3" />
+                <span className="hidden sm:inline">Xóa Trắng & Tải Mới</span>
               </button>
             </div>
           </>
@@ -1760,8 +1856,19 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
               <table className="w-full text-left border-collapse min-w-max">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                    <th className="py-2.5 px-2 w-11 text-center sticky left-0 bg-slate-50 z-20 border-r border-slate-200">STT</th>
-                    <th className="py-2.5 px-3 min-w-44 sticky left-[44px] bg-slate-50 z-20 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
+                    <th className="py-2.5 px-1 w-14 text-center sticky left-0 bg-slate-50 z-20 border-r border-slate-200">
+                      <div className="flex flex-col items-center gap-0.5">
+                        <input
+                          type="checkbox"
+                          checked={displayedStudents.length > 0 && displayedStudents.every(s => selectedIds.has(s.id))}
+                          onChange={handleToggleSelectAll}
+                          className="w-3.5 h-3.5 accent-purple-600 cursor-pointer"
+                          title="Chọn/Bỏ chọn tất cả học sinh đang hiển thị"
+                        />
+                        <span className="text-[9px]">STT</span>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-3 min-w-44 sticky left-[56px] bg-slate-50 z-20 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
                     <th className="py-2.5 px-2 w-16 text-center border-r border-slate-200">Lớp</th>
                     <th className="py-2.5 px-2 w-20 text-center font-mono border-r border-slate-200">Mã HS</th>
                     {viewMode === 'weekly' && (
@@ -1850,12 +1957,22 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                       }
                       const totalWeekly = tCount + hCount + cCount;
 
+                      const isRowSelected = selectedIds.has(st.id);
+
                       return (
-                        <tr key={st.id || idx} className="hover:bg-slate-50/80 transition-colors border-b border-slate-100">
-                          <td className="py-2 px-2 text-center font-bold text-slate-400 sticky left-0 bg-white z-10 border-r border-slate-100">
-                            {idx + 1}
+                        <tr key={st.id || idx} className={`hover:bg-slate-50/80 transition-colors border-b border-slate-100 ${isRowSelected ? 'bg-purple-50/50' : ''}`}>
+                          <td className={`py-2 px-1 text-center sticky left-0 z-10 border-r border-slate-100 ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
+                            <div className="flex flex-col items-center gap-0.5">
+                              <input
+                                type="checkbox"
+                                checked={isRowSelected}
+                                onChange={() => handleToggleSelectOne(st.id)}
+                                className="w-3.5 h-3.5 accent-purple-600 cursor-pointer"
+                              />
+                              <span className="font-bold text-slate-400 text-[10px]">{idx + 1}</span>
+                            </div>
                           </td>
-                          <td className="py-2 px-2 sticky left-[44px] bg-white z-10 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                          <td className={`py-2 px-2 sticky left-[56px] z-10 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
                             <input
                               type="text"
                               value={st.name}
