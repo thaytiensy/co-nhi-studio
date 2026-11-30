@@ -234,20 +234,20 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     return () => window.removeEventListener('conhi-smas-updated', handleSmasUpdated);
   }, []);
 
-  // Tự động lưu LocalStorage bảo toàn 100% dữ liệu thực khi giáo viên chỉnh sửa hoặc tải lại trang F5
+  // Tự động lưu LocalStorage + IndexedDB bảo toàn 100% dữ liệu thực khi giáo viên chỉnh sửa (kể cả gán hàng loạt T/H/C)
+  // hoặc tải lại trang F5. Phải dùng writeSmasData (không chỉ localStorage.setItem) vì màn hình luôn ưu tiên đọc lại
+  // từ IndexedDB khi mở trang — nếu chỉ ghi localStorage, các sửa đổi hàng loạt sẽ bị mất ngay khi F5.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(getSmasStorageKey(), JSON.stringify({
-          hasUploadedOrSelected,
-          className,
-          classOptions,
-          selectedClassFilter,
-          semester,
-          students
-        }));
-      } catch {}
+      writeSmasData({
+        hasUploadedOrSelected,
+        className,
+        classOptions,
+        selectedClassFilter,
+        semester,
+        students
+      });
     }, 300);
     return () => clearTimeout(timer);
   }, [hasUploadedOrSelected, className, classOptions, selectedClassFilter, semester, students]);
