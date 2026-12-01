@@ -60,7 +60,12 @@ export function parseLevel(value) {
   if (raw === 'CHT' || raw === 'CD' || raw === 'CĐ') return 'C';
   if (raw === 'HT' || raw === 'D' || raw === 'Đ') return 'H';
   const norm = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/Đ/g, 'D');
-  return (norm.includes('TOT') || norm.includes('XUAT SAC') || norm.includes('HOAN THANH TOT')) ? 'T' : (norm.includes('CHUA') || norm.includes('KHONG DAT') || norm.includes('CHUA DAT')) ? 'C' : 'H';
+  if (norm.includes('TOT') || norm.includes('XUAT SAC') || norm.includes('HOAN THANH TOT')) return 'T';
+  if (norm.includes('CHUA') || norm.includes('KHONG DAT') || norm.includes('CAN CO GANG')) return 'C';
+  if (norm.includes('HOAN THANH') || norm.includes('DAT YEU CAU') || norm === 'DAT') return 'H';
+  // Chu khong khop mau T/H/C nao (vi du lo doc nham cot ngay sinh, ghi chu...)
+  // thi coi la chua danh gia, tuyet doi khong ep mac dinh thanh 'H'.
+  return '';
 }
 
 function parseSheetRows(rawRows, defaultClass = '', options = {}) {
@@ -139,12 +144,16 @@ function parseSheetRows(rawRows, defaultClass = '', options = {}) {
 
   let levelColIdx = levelCandidates[0] ?? -1;
   if (levelColIdx === -1 || countValid(levelColIdx) === 0) {
-    let maxCnt = 1;
+    // Tieu de cot khop chu "muc/danh gia" nhung khong co gia tri T/H/C that nao
+    // trong du lieu thi KHONG doan bua theo ten cot nua, coi nhu chua tim thay cot muc.
+    let maxCnt = 0;
+    let bestCol = -1;
     for (let c = 0; c < numCols; c++) {
       if ([nameColIdx, hoDemColIdx, tenColIdx, idColIdx, classColIdx].includes(c)) continue;
       const cnt = countValid(c);
-      if (cnt > maxCnt) { maxCnt = cnt; levelColIdx = c; }
+      if (cnt > maxCnt) { maxCnt = cnt; bestCol = c; }
     }
+    levelColIdx = bestCol;
   }
 
   commentCandidates.sort((a, b) => countTexts(b) - countTexts(a));
