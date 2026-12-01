@@ -6,7 +6,7 @@
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { db, firebaseConfigured } from './firebaseClient.js';
 import { getStoredData, saveStoredData, mapSmasStudentsToEvaluations } from '../lib/storage.ts';
-import { getActiveUserScope, sanitizeUserScope } from './userWorkspaceService.js';
+import { getActiveUserScope, getActiveUserEmail, sanitizeUserScope } from './userWorkspaceService.js';
 import { loadProjectFromLocal, loadProjectFromStorage, saveProjectToLocal } from './storageService.js';
 import { readSmasData, readSmasDataAsync, writeSmasData, getTeachingClassesKey } from './smasEvaluationBridge.js';
 
@@ -31,7 +31,8 @@ function notifyStatusChange() {
 
 function resolveDocId(userEmail) {
   const scope = userEmail ? sanitizeUserScope(userEmail) : getActiveUserScope();
-  return { scope, docId: scope ? `user_${scope}` : FIRESTORE_DOCUMENT };
+  const ownerEmail = (userEmail ? String(userEmail) : getActiveUserEmail()).trim().toLowerCase();
+  return { scope, ownerEmail, docId: scope ? `user_${scope}` : FIRESTORE_DOCUMENT };
 }
 
 function readTeachingClassesLocal() {
@@ -185,7 +186,16 @@ export async function syncStorageToFirebase(customData, userEmail) {
     lastSyncStatus = 'syncing';
     notifyStatusChange();
 
-    const { scope, docId } = resolveDocId(userEmail);
+    const { scope, docId, ownerEmail } = resolveDocId(userEmail);
+    if (!ownerEmail) {
+      lastSyncStatus = 'local_only';
+      notifyStatusChange();
+      return {
+        success: false,
+        mode: 'local_only',
+        message: 'Chưa xác định được tài khoản đăng nhập để đồng bộ Cloud.'
+      };
+    }
     const docRef = doc(db, FIRESTORE_COLLECTION, docId);
 
     const dataToSync = customData || getStoredData(scope);
@@ -207,6 +217,7 @@ export async function syncStorageToFirebase(customData, userEmail) {
 
     await setDoc(docRef, {
       ...sanitizedPayload,
+      ownerEmail,
       serverTimestamp: serverTimestamp()
     }, { merge: true });
 

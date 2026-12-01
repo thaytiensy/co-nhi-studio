@@ -7,6 +7,7 @@
  */
 
 let inMemoryActiveScope = '';
+let inMemoryActiveEmail = '';
 
 /**
  * Chuẩn hóa email / mã người dùng thành khóa an toàn không chứa ký tự đặc biệt
@@ -28,13 +29,17 @@ export function sanitizeUserScope(emailOrUid) {
  */
 export function setActiveUserScope(emailOrUid) {
   const scope = sanitizeUserScope(emailOrUid);
+  const email = typeof emailOrUid === 'string' ? emailOrUid.trim().toLowerCase() : '';
   inMemoryActiveScope = scope;
+  inMemoryActiveEmail = email;
   if (typeof sessionStorage !== 'undefined') {
     try {
       if (scope) {
         sessionStorage.setItem('conhi_user_workspace_scope', scope);
+        sessionStorage.setItem('conhi_user_workspace_email', email);
       } else {
         sessionStorage.removeItem('conhi_user_workspace_scope');
+        sessionStorage.removeItem('conhi_user_workspace_email');
       }
     } catch {}
   }
@@ -64,13 +69,33 @@ export function getActiveUserScope() {
 }
 
 /**
+ * Lấy email gốc (chưa chuẩn hóa ký tự) của người dùng đang đăng nhập, dùng để đối chiếu quyền Firestore
+ * @returns {string}
+ */
+export function getActiveUserEmail() {
+  if (inMemoryActiveEmail) return inMemoryActiveEmail;
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const stored = sessionStorage.getItem('conhi_user_workspace_email');
+      if (stored) {
+        inMemoryActiveEmail = stored;
+        return stored;
+      }
+    } catch {}
+  }
+  return '';
+}
+
+/**
  * Xóa không gian khi người dùng đăng xuất
  */
 export function clearActiveUserScope() {
   inMemoryActiveScope = '';
+  inMemoryActiveEmail = '';
   if (typeof sessionStorage !== 'undefined') {
     try {
       sessionStorage.removeItem('conhi_user_workspace_scope');
+      sessionStorage.removeItem('conhi_user_workspace_email');
     } catch {}
   }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {

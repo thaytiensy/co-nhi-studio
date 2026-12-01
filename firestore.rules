@@ -80,6 +80,17 @@ service cloud.firestore {
       allow delete: if isManager();
     }
 
+    // Dữ liệu đồng bộ Cloud riêng theo từng tài khoản giáo viên (Kế hoạch bài dạy, Bài giảng Slide,
+    // Sổ điểm SMAS, Cài đặt...) - chỉ chính chủ tài khoản (qua Đăng Nhập Google) mới đọc/ghi được.
+    match /conhi_studio_data/{docId} {
+      allow read: if signedIn() && resource.data.ownerEmail == currentEmail();
+      allow create: if signedIn() && request.resource.data.ownerEmail == currentEmail();
+      allow update: if signedIn()
+        && resource.data.ownerEmail == currentEmail()
+        && request.resource.data.ownerEmail == currentEmail();
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
