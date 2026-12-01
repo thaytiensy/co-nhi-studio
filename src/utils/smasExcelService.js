@@ -177,10 +177,10 @@ function parseSheetRows(rawRows, defaultClass = '', options = {}) {
 
     const rawId = (idColIdx !== -1 && row[idColIdx]) ? row[idColIdx].toString().trim() : `HS${(result.length + 1).toString().padStart(3, '0')}`;
     const rawClass = normalizeClassLabel((classColIdx !== -1 && row[classColIdx]) ? row[classColIdx].toString().trim() : detectedClass);
-    const rawLevel = (levelColIdx !== -1 && row[levelColIdx]) ? parseLevel(row[levelColIdx]) : 'H';
+    const rawLevel = (levelColIdx !== -1 && row[levelColIdx]) ? parseLevel(row[levelColIdx]) : null;
     let rawComment = (commentColIdx !== -1 && row[commentColIdx]) ? row[commentColIdx].toString().trim() : '';
     const hasComment = Boolean(rawComment);
-    if (!rawComment) {
+    if (!rawComment && rawLevel) {
       const bank = TT27_COMMENTS_BANK[rawLevel] || TT27_COMMENTS_BANK.H;
       rawComment = bank[result.length % bank.length];
     }
@@ -192,7 +192,7 @@ function parseSheetRows(rawRows, defaultClass = '', options = {}) {
         if (parsed) weeklyLevels[w] = parsed;
       }
     }
-    result.push({ id: rawId, name: fullName, className: rawClass, level: rawLevel, gkLevel: rawLevel, ckLevel: rawLevel, cnLevel: rawLevel, weeklyLevels, comment: rawComment, commentSource: hasComment ? 'provided' : 'generated' });
+    result.push({ id: rawId, name: fullName, className: rawClass, level: rawLevel, gkLevel: rawLevel, ckLevel: rawLevel, cnLevel: rawLevel, weeklyLevels, comment: rawComment, commentSource: hasComment ? 'provided' : (rawLevel ? 'generated' : 'none') });
   }
   return result;
 }
@@ -229,6 +229,7 @@ export function shuffleClassComments(students = [], targetClass = '') {
   const normTarget = normalizeClassLabel(targetClass);
   return students.map((st, idx) => {
     if (normTarget && normTarget !== 'all' && normalizeClassLabel(st.className) !== normTarget) return st;
+    if (!st.level) return st; // Chưa có mức đánh giá thì không tự bốc nhận xét
     const bank = TT27_COMMENTS_BANK[st.level] || TT27_COMMENTS_BANK.H;
     const comment = bank[(idx + Math.floor(Math.random() * bank.length)) % bank.length];
     return { ...st, comment, commentSource: 'generated' };

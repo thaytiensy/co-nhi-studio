@@ -371,17 +371,17 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     } else {
       let t = 0, h = 0, c = 0;
       displayedStudents.forEach(s => {
-        let lvl = s.level || 'H';
+        let lvl = s.level;
         if (periodicPeriod === 'GK' || periodicPeriod === 'GK1') {
-          lvl = s.gk1Level || s.gkLevel || s.level || 'H';
+          lvl = s.gk1Level || s.gkLevel || s.level;
         } else if (periodicPeriod === 'CK' || periodicPeriod === 'CK1') {
-          lvl = s.ck1Level || s.ckLevel || s.level || 'H';
+          lvl = s.ck1Level || s.ckLevel || s.level;
         } else if (periodicPeriod === 'GK2') {
-          lvl = s.gk2Level || s.gkLevel || s.level || 'H';
+          lvl = s.gk2Level || s.gkLevel || s.level;
         } else if (periodicPeriod === 'CK2') {
-          lvl = s.ck2Level || s.ckLevel || s.level || 'H';
+          lvl = s.ck2Level || s.ckLevel || s.level;
         } else if (periodicPeriod === 'CN') {
-          lvl = s.cnLevel || s.ck2Level || s.ckLevel || s.level || 'H';
+          lvl = s.cnLevel || s.ck2Level || s.ckLevel || s.level;
         }
         if (lvl === 'T') t++;
         else if (lvl === 'H') h++;
@@ -632,7 +632,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       let id = '';
       let name = '';
       let targetCls = '';
-      let level = 'H';
+      let level = null;
       let comment = '';
       let used = new Set();
 
@@ -643,7 +643,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
         if (givenIndex >= 0) used.add(givenIndex);
         if (idIndex >= 0) { id = values[idIndex]; used.add(idIndex); }
         if (classIndex >= 0) { targetCls = values[classIndex]; used.add(classIndex); }
-        if (levelIndex >= 0) { level = parseLevel(values[levelIndex]); used.add(levelIndex); }
+        if (levelIndex >= 0 && values[levelIndex]) { level = parseLevel(values[levelIndex]); used.add(levelIndex); }
         if (commentIndex >= 0) { comment = values[commentIndex]; used.add(commentIndex); }
       } else {
         const candidateNameIndex = values.findIndex(value => value.replace(/^\d+[.\s-]+/, '').trim().split(/\s+/).length >= 2 && /[a-zA-ZÀ-ỹ]/.test(value));
@@ -665,11 +665,11 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
 
       if (!name || isNonStudentName(name)) return;
       const hasProvidedComment = Boolean(comment);
-      if (!comment) {
+      if (!comment && level) {
         const bank = TT27_COMMENTS_BANK[level] || TT27_COMMENTS_BANK.H;
         comment = bank[parsed.length % bank.length];
       }
-      parsed.push({ id: id || generatedId(parsed.length), name, className: targetCls || className || '', level, comment, commentSource: hasProvidedComment ? 'provided' : 'generated' });
+      parsed.push({ id: id || generatedId(parsed.length), name, className: targetCls || className || '', level, comment, commentSource: hasProvidedComment ? 'provided' : (level ? 'generated' : 'none') });
     });
 
     return parsed;
@@ -844,13 +844,13 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       id: newId,
       name: `Học sinh mới ${students.length + 1}`,
       className: targetClass,
-      level: 'H',
-      gkLevel: 'H',
-      ckLevel: 'H',
-      cnLevel: 'H',
+      level: null,
+      gkLevel: null,
+      ckLevel: null,
+      cnLevel: null,
       weeklyLevels: {},
-      comment: TT27_COMMENTS_BANK.H[0],
-      commentSource: 'generated',
+      comment: '',
+      commentSource: 'none',
     };
     setStudents([...students, newStudent]);
     setHasUploadedOrSelected(true);
@@ -1031,14 +1031,18 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       targetPeriod
     });
     setStudents(result.students);
-    const periodTitle = targetPeriod === 'CN' ? 'Cả năm' 
-      : targetPeriod === 'CK2' ? 'Cuối kì II' 
+    const periodTitle = targetPeriod === 'CN' ? 'Cả năm'
+      : targetPeriod === 'CK2' ? 'Cuối kì II'
       : targetPeriod === 'GK2' ? 'Giữa kì II'
-      : (targetPeriod === 'CK' || targetPeriod === 'CK1') ? 'Cuối kì I' 
+      : (targetPeriod === 'CK' || targetPeriod === 'CK1') ? 'Cuối kì I'
       : 'Giữa kì I';
     const targetClassText = selectedClassFilter === 'all' ? 'Tất cả các lớp' : selectedClassFilter;
-    setExportNotice(`⚡ Đã tổng hợp điểm & nhận xét ${periodTitle} cho ${result.summary.total} học sinh lớp ${targetClassText} (${result.summary.tCount} T, ${result.summary.hCount} H, ${result.summary.cCount} C)!`);
     setShowSynthesisModal(false);
+    if (result.summary.total === 0) {
+      showToast(`Chưa có dữ liệu Sổ Thường Xuyên (hoặc mức cũ) của học sinh lớp ${targetClassText} để tổng hợp ${periodTitle}. Thầy/Cô hãy chấm điểm thường xuyên hoặc nhập mức ít nhất 1 lần trước khi dùng tính năng này.`, 'warning');
+      return;
+    }
+    setExportNotice(`⚡ Đã tổng hợp điểm & nhận xét ${periodTitle} cho ${result.summary.total} học sinh lớp ${targetClassText} (${result.summary.tCount} T, ${result.summary.hCount} H, ${result.summary.cCount} C)!`);
     setTimeout(() => setExportNotice(''), 6000);
   };
 
@@ -1942,11 +1946,11 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                   ) : (
                     displayedStudents.map((st, idx) => {
                       const currentPeriodLevel = 
-                        (periodicPeriod === 'GK' || periodicPeriod === 'GK1') ? (st.gk1Level || st.gkLevel || st.level || 'H')
-                        : (periodicPeriod === 'CK' || periodicPeriod === 'CK1') ? (st.ck1Level || st.ckLevel || st.level || 'H')
-                        : periodicPeriod === 'GK2' ? (st.gk2Level || st.gkLevel || st.level || 'H')
-                        : periodicPeriod === 'CK2' ? (st.ck2Level || st.ckLevel || st.level || 'H')
-                        : (st.cnLevel || st.ck2Level || st.ckLevel || st.level || 'H');
+                        (periodicPeriod === 'GK' || periodicPeriod === 'GK1') ? (st.gk1Level || st.gkLevel || st.level)
+                        : (periodicPeriod === 'CK' || periodicPeriod === 'CK1') ? (st.ck1Level || st.ckLevel || st.level)
+                        : periodicPeriod === 'GK2' ? (st.gk2Level || st.gkLevel || st.level)
+                        : periodicPeriod === 'CK2' ? (st.ck2Level || st.ckLevel || st.level)
+                        : (st.cnLevel || st.ck2Level || st.ckLevel || st.level);
 
                       const currentPeriodComment = 
                         (periodicPeriod === 'GK' || periodicPeriod === 'GK1') ? (st.gk1Comment || st.gkComment || st.comment || '')
@@ -2107,7 +2111,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                             <div className="flex items-center justify-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => handleCopySingle(idx, currentPeriodComment || `${st.name}: ${st.level || 'H'}`)}
+                                onClick={() => handleCopySingle(idx, currentPeriodComment || `${st.name}: ${st.level || 'Chưa đánh giá'}`)}
                                 className="p-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 text-slate-600 rounded-lg transition-all cursor-pointer"
                                 title="Sao chép thông tin/lời nhận xét"
                               >

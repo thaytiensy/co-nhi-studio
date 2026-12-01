@@ -427,7 +427,7 @@ export function saveCameraEvaluationToSmas({
  * @returns {{ level: 'T' | 'H' | 'C', comment: string }}
  */
 export function synthesizePeriodicEvaluation(student, targetPeriod = 'GK') {
-  if (!student) return { level: 'H', comment: '' };
+  if (!student) return { level: null, comment: '' };
 
   const normPeriod = String(targetPeriod || 'GK').toUpperCase();
   const periodKey = normPeriod === 'CN' ? 'CN'
@@ -476,7 +476,8 @@ export function synthesizePeriodicEvaluation(student, targetPeriod = 'GK') {
   const allRecords = [...history, ...weeklyRecords];
 
   // 1. Tính toán mức đạt được tổng hợp từ các tuần thường xuyên & lịch sử chấm
-  let finalLevel = student.level || 'H';
+  // (giữ null khi chưa có dữ liệu nào để tổng hợp, tuyệt đối không tự suy ra "H")
+  let finalLevel = student.level || null;
 
   if (allRecords.length > 0) {
     const tCount = allRecords.filter(h => h.level === 'T').length;
@@ -507,13 +508,16 @@ export function synthesizePeriodicEvaluation(student, targetPeriod = 'GK') {
     finalLevel = student.cnLevel || student.ck2Level || student.ckLevel || student.gkLevel;
   }
 
-  // 2. Chọn lời nhận xét định kỳ chuẩn TT27 đa dạng, không trùng lặp
-  const bank = PERIODIC_COMMENTS_BANK[normPeriod]?.[finalLevel] || 
-               PERIODIC_COMMENTS_BANK[periodKey]?.[finalLevel] || 
-               PERIODIC_COMMENTS_BANK.GK[finalLevel] || 
-               PERIODIC_COMMENTS_BANK.GK.H;
-  const hash = String(student.id || student.name).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const comment = bank[hash % bank.length] || '';
+  // 2. Chọn lời nhận xét định kỳ chuẩn TT27 đa dạng, không trùng lặp (chỉ khi đã có mức đánh giá thật)
+  let comment = '';
+  if (finalLevel) {
+    const bank = PERIODIC_COMMENTS_BANK[normPeriod]?.[finalLevel] ||
+                 PERIODIC_COMMENTS_BANK[periodKey]?.[finalLevel] ||
+                 PERIODIC_COMMENTS_BANK.GK[finalLevel] ||
+                 PERIODIC_COMMENTS_BANK.GK.H;
+    const hash = String(student.id || student.name).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    comment = bank[hash % bank.length] || '';
+  }
 
   return {
     level: finalLevel,
@@ -555,6 +559,11 @@ export function batchSynthesizeClassEvaluations({
     }
 
     const { level, comment } = synthesizePeriodicEvaluation(student, normPeriod);
+
+    // Chưa có tuần/bài chấm nào và cũng chưa có mức đánh giá cũ -> bỏ qua, không tự gán "H" giả
+    if (!level) {
+      return student;
+    }
 
     if (level === 'T') tCount++;
     else if (level === 'H') hCount++;
