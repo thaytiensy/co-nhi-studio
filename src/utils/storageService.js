@@ -135,6 +135,10 @@ export const saveProjectToLocal = (projectData, userScope) => {
         console.warn('[storageService] LocalStorage vượt quá giới hạn 5MB, bài giảng đã được lưu an toàn trong IndexedDB.');
       }
     }
+    // Báo cho toàn ứng dụng biết bài giảng vừa thay đổi, để kích hoạt đồng bộ Cloud tự động theo tài khoản
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('conhi-storage-updated', { detail: { source: 'project' } }));
+    }
     return { success: true };
   } catch (err) {
     console.error('Không thể lưu bài giảng:', err);

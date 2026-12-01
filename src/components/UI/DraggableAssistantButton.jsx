@@ -134,7 +134,7 @@ export default function DraggableAssistantButton({ onClick, onDismiss }) {
       title="Giữ chuột hoặc ngón tay để kéo thả di chuyển vị trí nút này trên màn hình"
     >
       <TeacherAssistantPillButton
-        onClick={() => {}}
+        onClick={() => onClick?.()}
         onDismiss={onDismiss}
       />
     </div>

@@ -358,6 +358,34 @@ export async function fetchStorageFromFirebase(userEmail) {
   }
 }
 
+let autoCloudSyncDebounce = null;
+
+/**
+ * Bật đồng bộ Cloud tự động cho TOÀN BỘ dữ liệu người dùng (Kế hoạch bài dạy, Cài đặt, Lớp giảng dạy,
+ * Bài giảng Slide...) - mỗi khi có bất kỳ thay đổi nào được lưu cục bộ (sự kiện 'conhi-storage-updated'),
+ * tự động đẩy lên Firebase Cloud sau 2.5s để Thầy/Cô mở app ở máy khác luôn thấy dữ liệu mới nhất.
+ * Sổ điểm SMAS đã có cơ chế đẩy riêng; hàm này bổ sung cho các loại dữ liệu còn lại dùng chung sự kiện này.
+ */
+export function initAutoCloudSync(userEmail) {
+  if (typeof window === 'undefined') return () => {};
+
+  const handleChange = () => {
+    if (autoCloudSyncDebounce) clearTimeout(autoCloudSyncDebounce);
+    autoCloudSyncDebounce = setTimeout(() => {
+      syncStorageToFirebase(undefined, userEmail).catch(() => {});
+    }, 2500);
+  };
+
+  window.addEventListener('conhi-storage-updated', handleChange);
+  window.addEventListener('conhi_storage_updated', handleChange);
+
+  return () => {
+    if (autoCloudSyncDebounce) clearTimeout(autoCloudSyncDebounce);
+    window.removeEventListener('conhi-storage-updated', handleChange);
+    window.removeEventListener('conhi_storage_updated', handleChange);
+  };
+}
+
 /**
  * Đăng ký lắng nghe thay đổi thời gian thực từ Firestore theo đúng không gian người dùng
  */

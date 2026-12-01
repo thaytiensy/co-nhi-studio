@@ -16,7 +16,7 @@ import {
   loadPlanSlidesFromStorage
 } from './utils/storageService';
 import { setActiveUserScope, clearActiveUserScope } from './utils/userWorkspaceService';
-import { fetchStorageFromFirebase } from './utils/firebaseDatabaseService';
+import { fetchStorageFromFirebase, initAutoCloudSync } from './utils/firebaseDatabaseService';
 
 // Lazy loading cho các module nặng nhằm tối ưu thời gian tải và giảm kích thước bundle
 const DrawingBoard = React.lazy(() => import('./components/DrawingBoard/DrawingBoard'));
@@ -351,6 +351,14 @@ export default function App() {
     window.addEventListener('conhi-project-synced', handleProjectSynced);
     return () => window.removeEventListener('conhi-project-synced', handleProjectSynced);
   }, []);
+
+  // Tự động đồng bộ MỌI dữ liệu (kế hoạch bài dạy, cài đặt, lớp giảng dạy, bài giảng slide...) lên Cloud
+  // theo tài khoản đang đăng nhập, để mở app ở máy/trình duyệt khác vẫn thấy đúng dữ liệu đã lưu.
+  useEffect(() => {
+    if (!isAuthenticated || !currentUserSession?.email) return undefined;
+    const stopAutoCloudSync = initAutoCloudSync(currentUserSession.email);
+    return stopAutoCloudSync;
+  }, [isAuthenticated, currentUserSession?.email]);
 
   // Unified Assistant Open State across all screens
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
