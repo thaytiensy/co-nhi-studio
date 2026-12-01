@@ -723,7 +723,7 @@ export function resolveStudentLevel(student: any): 'T' | 'H' | 'C' | '' {
 export function mapSmasStudentsToEvaluations(smasStudents: any[]): StudentEvaluationItem[] {
   if (!Array.isArray(smasStudents)) return [];
   return smasStudents.map((s, idx) => {
-    const level = resolveStudentLevel(s) || 'H';
+    const level = resolveStudentLevel(s);
     const weeks = s?.weeklyLevels && typeof s.weeklyLevels === 'object'
       ? Object.keys(s.weeklyLevels).map(Number).filter(Number.isFinite)
       : [];

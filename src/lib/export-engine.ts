@@ -224,8 +224,8 @@ export function exportWordReport(options: ExportReportOptions = {}): string {
           <td class="text-center" style="font-family: monospace;">${e.studentCode || `HS${String(idx + 1).padStart(3, '0')}`}</td>
           <td class="text-bold">${e.name}</td>
           <td class="text-center">${e.className}</td>
-          <td class="text-center text-bold" style="color: ${e.level === 'T' ? '#047857' : e.level === 'H' ? '#1d4ed8' : '#b91c1c'};">
-            ${e.level === 'T' ? 'Tốt (T)' : e.level === 'H' ? 'Đạt (H)' : 'Cần Cố Gắng (C)'}
+          <td class="text-center text-bold" style="color: ${e.level === 'T' ? '#047857' : e.level === 'H' ? '#1d4ed8' : e.level === 'C' ? '#b91c1c' : '#6b7280'};">
+            ${e.level === 'T' ? 'Tốt (T)' : e.level === 'H' ? 'Đạt (H)' : e.level === 'C' ? 'Cần Cố Gắng (C)' : 'Chưa đánh giá'}
           </td>
           <td>${e.comment}</td>
         </tr>
@@ -460,8 +460,8 @@ export function buildWordReportBlob(options: ExportReportOptions = {}): { blob: 
           <td class="text-center" style="font-family: monospace;">${e.studentCode || `HS${String(idx + 1).padStart(3, '0')}`}</td>
           <td class="text-bold">${e.name}</td>
           <td class="text-center">${e.className}</td>
-          <td class="text-center text-bold" style="color: ${e.level === 'T' ? '#047857' : e.level === 'H' ? '#1d4ed8' : '#b91c1c'};">
-            ${e.level === 'T' ? 'Tốt (T)' : e.level === 'H' ? 'Đạt (H)' : 'Cần Cố Gắng (C)'}
+          <td class="text-center text-bold" style="color: ${e.level === 'T' ? '#047857' : e.level === 'H' ? '#1d4ed8' : e.level === 'C' ? '#b91c1c' : '#6b7280'};">
+            ${e.level === 'T' ? 'Tốt (T)' : e.level === 'H' ? 'Đạt (H)' : e.level === 'C' ? 'Cần Cố Gắng (C)' : 'Chưa đánh giá'}
           </td>
           <td>${e.comment}</td>
         </tr>
@@ -539,7 +539,7 @@ function buildReportSheetsSpec(options: ExportReportOptions = {}) {
     'Họ và tên': e.name,
     'Lớp': e.className,
     'Tuần': e.week ? `Tuần ${e.week}` : 'Thường xuyên',
-    'Mức đánh giá': e.level || 'H',
+    'Mức đánh giá': e.level || 'Chưa đánh giá',
     'Nội dung nhận xét': e.comment || ''
   }));
 

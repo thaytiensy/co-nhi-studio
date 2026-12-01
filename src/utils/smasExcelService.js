@@ -53,7 +53,7 @@ export function normalizeClassLabel(cls) {
 }
 
 export function parseLevel(value) {
-  if (!value) return 'H';
+  if (!value) return '';
   const raw = String(value).trim().toUpperCase();
   if (['T', 'H', 'C'].includes(raw)) return raw;
   if (raw === 'HTT' || raw === 'TOT') return 'T';
@@ -271,11 +271,11 @@ export function buildSmasSheetsSpec({ students = [], className = '1A', semester 
         'Mã học sinh': st.id || `HS${String(idx + 1).padStart(3, '0')}`,
         'Họ và tên': st.name,
         'Lớp': cls,
-        'Mức giữa kì (GK)': parseLevel(st.gkLevel || st.level || 'H'),
+        'Mức giữa kì (GK)': parseLevel(st.gkLevel || st.level),
         'Nhận xét giữa kì': st.gkComment || st.comment || '',
-        'Mức cuối kì (CK)': parseLevel(st.ckLevel || st.level || 'H'),
+        'Mức cuối kì (CK)': parseLevel(st.ckLevel || st.level),
         'Nhận xét cuối kì': st.ckComment || st.comment || '',
-        'Mức cả năm': parseLevel(st.level || 'H'),
+        'Mức cả năm': parseLevel(st.level),
         'Nội dung nhận xét cả năm': st.comment || ''
       };
     }
@@ -287,7 +287,7 @@ export function buildSmasSheetsSpec({ students = [], className = '1A', semester 
         'Mã học sinh': st.id || `HS${String(idx + 1).padStart(3, '0')}`,
         'Họ và tên': st.name,
         'Lớp': cls,
-        'Mức đánh giá giữa kì': parseLevel(isGk2 ? (st.gk2Level || st.gkLevel || st.level || 'H') : (st.gk1Level || st.gkLevel || st.level || 'H')),
+        'Mức đánh giá giữa kì': parseLevel(isGk2 ? (st.gk2Level || st.gkLevel || st.level) : (st.gk1Level || st.gkLevel || st.level)),
         'Nội dung nhận xét giữa kì': isGk2 ? (st.gk2Comment || st.gkComment || st.comment || '') : (st.gk1Comment || st.gkComment || st.comment || '')
       };
     }
@@ -299,7 +299,7 @@ export function buildSmasSheetsSpec({ students = [], className = '1A', semester 
         'Mã học sinh': st.id || `HS${String(idx + 1).padStart(3, '0')}`,
         'Họ và tên': st.name,
         'Lớp': cls,
-        'Mức đánh giá cuối kì': parseLevel(isCk2 ? (st.ck2Level || st.ckLevel || st.level || 'H') : (st.ck1Level || st.ckLevel || st.level || 'H')),
+        'Mức đánh giá cuối kì': parseLevel(isCk2 ? (st.ck2Level || st.ckLevel || st.level) : (st.ck1Level || st.ckLevel || st.level)),
         'Nội dung nhận xét cuối kì': isCk2 ? (st.ck2Comment || st.ckComment || st.comment || '') : (st.ck1Comment || st.ckComment || st.comment || '')
       };
     }
@@ -309,7 +309,7 @@ export function buildSmasSheetsSpec({ students = [], className = '1A', semester 
       'Mã học sinh': st.id || `HS${String(idx + 1).padStart(3, '0')}`,
       'Họ và tên': st.name,
       'Lớp': cls,
-      'Mức đánh giá': parseLevel(st.level || 'H'),
+      'Mức đánh giá': parseLevel(st.level),
       'Nội dung nhận xét': st.comment || ''
     };
   };

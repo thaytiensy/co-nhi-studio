@@ -901,7 +901,7 @@ export default function ArtCameraRubric({
                 <option value="">-- Chọn trong danh sách --</option>
                 {studentsInSelectedClass.map(st => (
                   <option key={st.id} value={st.id}>
-                    {st.name} ({st.level || 'H'})
+                    {st.name} ({st.level || 'Chưa đánh giá'})
                   </option>
                 ))}
               </select>
