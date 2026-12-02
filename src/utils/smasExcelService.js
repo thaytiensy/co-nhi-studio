@@ -37,8 +37,10 @@ export function isNonStudentName(name) {
     'lop', 'khoi', 'truong', 'phong', 'so gd', 'so gd&dt', 'bang', 'nam hoc',
     'hoc ky', 'hoc ki', 'mon', 'giao vien', 'gv', 'danh sach', 'tong cong',
     'tong so', 'nguoi lap', 'chu ky', 'ngay sinh', 'stt', 'ma hs', 'ma dinh danh',
-    'ho va ten', 'ho ten', 'studentid', 'student id', 'so thu tu', 'xep loai',
-    'danh gia', 'nhan xet', 'ghi chu', 'muc dat', 'ket qua'
+    'ho va ten', 'ho ten', 'ten hoc sinh', 'ten hs', 'ten goi', 'studentid', 'student id',
+    'so thu tu', 'xep loai', 'danh gia', 'nhan xet', 'ghi chu', 'muc dat', 'ket qua',
+    'gioi tinh', 'dan toc', 'dia chi', 'phu huynh', 'sdt', 'hanh kiem', 'hoc luc',
+    'si so'
   ];
 
   return nonStudentKeywords.some(kw => norm.startsWith(kw) || norm === kw);
