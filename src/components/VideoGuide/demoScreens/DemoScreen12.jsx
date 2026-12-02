@@ -141,11 +141,9 @@ export function DemoScreenPart2() {
       {/* Universal Format Support Banner */}
       <div className="bg-slate-950/70 p-1.5 rounded-lg border border-slate-800 flex items-center justify-between gap-2 text-[9px]">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-extrabold text-amber-400">Đọc Mọi Định Dạng:</span>
-          <span className="px-1.5 py-0.5 bg-rose-950 text-rose-300 font-bold rounded border border-rose-800">.pptx</span>
-          <span className="px-1.5 py-0.5 bg-amber-950 text-amber-300 font-bold rounded border border-amber-800">.ppt cũ 97-2003 (Tự bóc tách)</span>
-          <span className="px-1.5 py-0.5 bg-blue-950 text-blue-300 font-bold rounded border border-blue-800">.docx / .doc</span>
-          <span className="px-1.5 py-0.5 bg-emerald-950 text-emerald-300 font-bold rounded border border-emerald-800">.xlsx / .pdf</span>
+          <span className="font-extrabold text-amber-400">Đọc Mọi Định Dạng PowerPoint:</span>
+          <span className="px-1.5 py-0.5 bg-rose-950 text-rose-300 font-bold rounded border border-rose-800">.pptx / .ppsx / .potx</span>
+          <span className="px-1.5 py-0.5 bg-amber-950 text-amber-300 font-bold rounded border border-amber-800">.ppt / .pps / .pot cũ 97-2003 (Tự bóc tách)</span>
         </div>
         <span className="text-slate-400 text-[8px] shrink-0 font-medium">Không bao giờ mất bài khi F5</span>
       </div>

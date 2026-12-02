@@ -37,8 +37,6 @@ export default function Header({
   onOpenInstallModal,
   userSession,
   onLogout,
-  onOpenDesktopOffice: _onOpenDesktopOffice,
-  desktopOfficeInfo: _desktopOfficeInfo,
   onToggleAssistant
 }) {
   const [showFileMenu, setShowFileMenu] = useState(false);
@@ -214,7 +212,7 @@ export default function Header({
                 setShowUserMenu(false);
               }}
               className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-              title="Mở Tiện ích: Hướng dẫn sử dụng, Chữ to GV 50+, Cài đặt app, Trợ giảng AI"
+              title="Mở Tiện ích: Hướng dẫn sử dụng, Cài đặt app, Trợ giảng AI"
             >
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
               <span className="hidden sm:inline">Tiện Ích</span>
@@ -238,21 +236,6 @@ export default function Header({
                     </div>
                   </button>
                 )}
-
-                <button
-                  onClick={toggleSeniorMode}
-                  className="w-full px-3.5 py-2 text-left font-semibold text-slate-700 hover:bg-amber-50 flex items-center justify-between gap-2.5 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-base">👓</span>
-                    <span>Chữ To (GV 50+)</span>
-                  </div>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                    isSeniorMode ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-600'
-                  }`}>
-                    {isSeniorMode ? 'Bật' : 'Tắt'}
-                  </span>
-                </button>
 
                 {onOpenInstallModal && (
                   <button

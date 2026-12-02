@@ -13,8 +13,7 @@ export default function PresentationVerticalToolbar(props) {
     onOpenAiTips, isWhiteboardOpen, onToggleWhiteboard, onBlackScreen,
     onOpenGame, onOpenSlidePicker, onExportHtml, onPrintPdf,
     showNotesOverlay, onToggleNotes, showShortcutsHelp, onToggleShortcutsHelp,
-    onToggleOrientation, onCollapse, onClose, dockSide = 'right', onToggleDockSide,
-    onOpenDesktopOffice
+    onToggleOrientation, onCollapse, onClose, dockSide = 'right', onToggleDockSide
   } = props;
 
   const toggleFullscreen = () => {

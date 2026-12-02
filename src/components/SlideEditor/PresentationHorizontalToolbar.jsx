@@ -13,7 +13,7 @@ export default function PresentationHorizontalToolbar(props) {
     onOpenAiTips, isWhiteboardOpen, onToggleWhiteboard, onBlackScreen,
     onOpenGame, onOpenSlidePicker, onExportHtml, onPrintPdf,
     showNotesOverlay, onToggleNotes, showShortcutsHelp, onToggleShortcutsHelp,
-    onToggleOrientation, onCollapse, onClose, onOpenDesktopOffice
+    onToggleOrientation, onCollapse, onClose
   } = props;
 
   const toggleFullscreen = () => {

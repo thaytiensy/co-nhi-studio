@@ -795,7 +795,7 @@ export default function App() {
       <input
         type="file"
         ref={pptxFileInputRef}
-        accept=".pptx,.ppt,.docx,.doc,.xlsx,.xls,.csv,.pdf,.txt,.conhi"
+        accept=".pptx,.ppsx,.potx,.ppt,.pps,.pot,.conhi"
         className="hidden"
         onChange={handlePPTXFileChange}
       />
