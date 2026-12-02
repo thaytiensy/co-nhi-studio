@@ -125,7 +125,7 @@ export function DemoScreenPart2() {
       <div className="flex items-center justify-between pb-2 border-b border-slate-700/80">
         <div className="flex items-center gap-2">
           <FolderOpen className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-black text-white">Bộ Nhận Diện Thông Minh Mọi Tệp Office & Lưu IndexedDB</span>
+          <span className="text-xs font-black text-white">Bộ Nhận Diện Thông Minh Mọi Tệp PowerPoint & Lưu IndexedDB</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="text-[9px] px-2 py-0.5 bg-emerald-950 text-emerald-300 font-bold rounded border border-emerald-500/40 flex items-center gap-1">

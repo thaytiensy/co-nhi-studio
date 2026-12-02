@@ -6,7 +6,6 @@ import { idbSet, idbGet, idbDelete, idbGetAllKeys } from './idbStorage.js';
 
 export const STORAGE_KEY = 'co_nhi_studio_project_v1';
 export const STORAGE_DRAFT_KEY = 'co_nhi_studio_draft_v1';
-export const STORAGE_OFFICE_DOC_KEY = 'conhi_office_doc_v1';
 
 export const sanitizeProjectData = (projectData) => {
   if (!projectData || typeof projectData !== 'object') return projectData;
@@ -184,68 +183,6 @@ export const loadProjectFromStorage = async (userScope) => {
 };
 
 /**
- * Lưu tệp văn phòng Office người dùng tải lên (Word, Excel, PDF) vào IndexedDB & LocalStorage
- */
-export const saveOfficeDocToStorage = (docData, subTab = 'docx', userScope) => {
-  if (!docData) return;
-  const key = getScopedStorageKey(STORAGE_OFFICE_DOC_KEY, userScope);
-  const payload = {
-    docData,
-    subTab: subTab || 'docx',
-    savedAt: new Date().toISOString()
-  };
-
-  // 1. Lưu vào IndexedDB
-  idbSet('office_docs', key, payload).catch(() => {});
-
-  // 2. Thử lưu vào LocalStorage nếu nhỏ
-  if (typeof localStorage !== 'undefined') {
-    try {
-      localStorage.setItem(key, JSON.stringify(payload));
-    } catch {}
-  }
-};
-
-/**
- * Nạp tệp văn phòng Office người dùng đã tải lên gần nhất
- */
-export const loadOfficeDocFromStorage = async (userScope) => {
-  const key = getScopedStorageKey(STORAGE_OFFICE_DOC_KEY, userScope);
-  try {
-    const idbData = await idbGet('office_docs', key);
-    if (idbData && idbData.docData) {
-      return restoreOfficeDocUrls(idbData);
-    }
-  } catch {}
-
-  if (typeof localStorage !== 'undefined') {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.docData) {
-          return restoreOfficeDocUrls(parsed);
-        }
-      }
-    } catch {}
-  }
-  return null;
-};
-
-/**
- * Xóa tệp văn phòng Office đã lưu
- */
-export const clearOfficeDocFromStorage = (userScope) => {
-  const key = getScopedStorageKey(STORAGE_OFFICE_DOC_KEY, userScope);
-  idbDelete('office_docs', key).catch(() => {});
-  if (typeof localStorage !== 'undefined') {
-    try {
-      localStorage.removeItem(key);
-    } catch {}
-  }
-};
-
-/**
  * Tạo khóa định danh riêng biệt cho bộ slide của từng bài dạy (Chủ đề GDPT 2018)
  */
 export const getPlanSlidesKey = (planId, userScope) => {
@@ -339,26 +276,6 @@ export const getStoredPlansSummary = async (userScope) => {
   }
   return summary;
 };
-
-function restoreOfficeDocUrls(stored) {
-  if (!stored || !stored.docData) return stored;
-  // Nếu là tệp PDF và có base64, tạo lại URL xem trước Blob hợp lệ cho phiên làm việc hiện tại
-  if (stored.docData.type === 'pdf' && stored.docData.base64 && typeof window !== 'undefined') {
-    try {
-      const byteCharacters = atob(stored.docData.base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray], { type: 'application/pdf' });
-      stored.docData.url = URL.createObjectURL(blob);
-    } catch (e) {
-      console.warn('Lỗi phục hồi URL PDF:', e);
-    }
-  }
-  return stored;
-}
 
 export const exportProjectFile = (projectData, fileName = 'Bai_Giang_Mi_Thuat.conhi') => {
   try {

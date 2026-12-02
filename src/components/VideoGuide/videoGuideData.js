@@ -1,6 +1,6 @@
 /**
  * Bộ dữ liệu 6 chương video hướng dẫn sử dụng Cọ Nhí Studio lưu cục bộ trong app
- * Bám sát 100% các phân hệ thực tế: Bento Dashboard, Soạn Slide & Nhận Diện Mọi Tệp Office,
+ * Bám sát 100% các phân hệ thực tế: Bento Dashboard, Soạn Slide & Nhận Diện Mọi Tệp PowerPoint,
  * Trình Chiếu F5, Bảng Vẽ 11 Khối 3D & Trò Chơi, Cam Chấm Tranh AI, Sổ Điểm SMAS 35 Tuần
  */
 
@@ -25,16 +25,16 @@ export const VIDEO_CHAPTERS = [
   {
     id: 2,
     partNumber: 'PHẦN 2 / 6',
-    title: 'Phòng Soạn Slide 16:9, Bộ Nhận Diện Thông Minh Mọi Tệp & Lưu IndexedDB',
+    title: 'Phòng Soạn Slide 16:9, Bộ Nhận Diện Thông Minh Mọi Tệp PowerPoint & Lưu IndexedDB',
     time: '0:45 - 1:45',
     durationSec: 60,
     audioSrc: '/video-guide/audio/part2.mp3',
     targetTab: 'editor',
-    highlights: ['Nhận Diện Mọi File PPTX/PPT/Word/Excel/PDF', 'Lưu Đa Tầng Vào IndexedDB', 'Tỉ Lệ Vàng 16:9 Chuẩn Tivi', 'Chữ To Hỗ Trợ GV 50+'],
+    highlights: ['Nhận Diện Mọi File PPTX/PPSX/POTX/PPT/PPS/POT', 'Lưu Đa Tầng Vào IndexedDB', 'Tỉ Lệ Vàng 16:9 Chuẩn Tivi', 'Chữ To Hỗ Trợ GV 50+'],
     sentences: [
-      'Phân hệ PowerPoint & Office sở hữu Bộ nhận diện thông minh xử lý mọi định dạng tệp người dùng tải lên.',
-      'Hệ thống tự động đọc tệp PowerPoint mới .pptx, tệp PowerPoint cũ .ppt 97-2003, văn bản Word .docx, .doc, bảng tính Excel và tệp PDF.',
-      'Với tệp PowerPoint cũ .ppt, phần mềm tự động bóc tách chuỗi văn bản tạo slide chuẩn và hướng dẫn lưu sang .pptx chỉ trong 3 giây.',
+      'Phân hệ Trình Chiếu PowerPoint sở hữu Bộ nhận diện thông minh xử lý mọi định dạng tệp PowerPoint người dùng tải lên.',
+      'Hệ thống tự động đọc tệp PowerPoint mới .pptx, .ppsx, .potx và tệp PowerPoint cũ .ppt, .pps, .pot 97-2003.',
+      'Với tệp PowerPoint cũ 97-2003, phần mềm tự động bóc tách chuỗi văn bản tạo slide chuẩn và hướng dẫn lưu sang .pptx chỉ trong 3 giây để giữ nguyên 100% hình ảnh, bố cục gốc.',
       'Toàn bộ bài giảng được lưu trữ vĩnh viễn vào bộ nhớ IndexedDB trên máy tính giáo viên, chuyển tab hay làm mới trang F5 đều không bao giờ mất bài.',
       'Khung soạn thảo chuẩn tỉ lệ 16:9 sắc nét, phông chữ Times New Roman từ 14pt trở lên, tích hợp chế độ chữ to hỗ trợ giáo viên lớn tuổi!'
     ]

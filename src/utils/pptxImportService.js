@@ -322,7 +322,7 @@ export const parseLegacyPPTFile = async (file) => {
       }
     }
 
-    const cleanTitle = file.name.replace(/\.ppt$/i, '').replace(/_/g, ' ');
+    const cleanTitle = file.name.replace(/\.(ppt|pot|pps)$/i, '').replace(/_/g, ' ');
     const slides = [];
 
     // Tạo các slide từ các đoạn văn bản trích xuất được
@@ -477,7 +477,7 @@ export const parseLegacyPPTFile = async (file) => {
             y: 80,
             width: 800,
             height: 90,
-            text: `Tệp PowerPoint Định Dạng Cũ (.ppt): ${cleanTitle}`,
+            text: `Tệp PowerPoint Định Dạng Cũ (.ppt/.pot/.pps): ${cleanTitle}`,
             fontSize: 28,
             fontWeight: 'bold',
             color: '#b45309',
@@ -491,7 +491,7 @@ export const parseLegacyPPTFile = async (file) => {
             y: 200,
             width: 760,
             height: 240,
-            text: 'Tệp này sử dụng cấu trúc nhị phân PowerPoint 97-2003 (.ppt).\n\nĐể nạp đầy đủ 100% hình ảnh, hình vẽ và bố cục vào Studio:\n1. Mở tệp bằng phần mềm PowerPoint trên máy tính.\n2. Bấm phím F12 (hoặc File -> Save As).\n3. Chọn định dạng: "PowerPoint Presentation (*.pptx)" rồi Lưu lại (chỉ mất 3 giây).\n4. Tải tệp .pptx vừa lưu lên Cọ Nhí Studio để trình chiếu và sử dụng mượt mà!',
+            text: 'Tệp này sử dụng cấu trúc nhị phân PowerPoint 97-2003 (.ppt/.pot/.pps).\n\nĐể nạp đầy đủ 100% hình ảnh, hình vẽ và bố cục vào Studio:\n1. Mở tệp bằng phần mềm PowerPoint trên máy tính.\n2. Bấm phím F12 (hoặc File -> Save As).\n3. Chọn định dạng: "PowerPoint Presentation (*.pptx)" rồi Lưu lại (chỉ mất 3 giây).\n4. Tải tệp .pptx vừa lưu lên Cọ Nhí Studio để trình chiếu và sử dụng mượt mà!',
             fontSize: 20,
             color: '#1e293b',
             textAlign: 'left',
@@ -509,7 +509,7 @@ export const parseLegacyPPTFile = async (file) => {
       fileSize: file.size,
       slidesCount: slides.length,
       slides,
-      legacyNotice: 'Đã nhận diện tệp PowerPoint (.ppt) và trích xuất nội dung bài học thành công.',
+      legacyNotice: 'Đã nhận diện tệp PowerPoint định dạng cũ (.ppt/.pot/.pps) và trích xuất nội dung bài học thành công.',
       stats: {
         totalSlides: slides.length,
         totalImages: 0,
@@ -531,11 +531,15 @@ export const parsePPTXFile = async (file) => {
   try {
     if (!file) throw new Error('Không có tệp nào được chọn.');
     const lowerName = (file.name || '').toLowerCase();
-    if (lowerName.endsWith('.ppt')) {
+    // Tệp nhị phân định dạng cũ PowerPoint 97-2003 (.ppt trình chiếu, .pot mẫu, .pps trình chiếu tự động):
+    // chỉ trích xuất được nội dung văn bản (xem parseLegacyPPTFile), không parse đầy đủ 100% như .pptx.
+    if (lowerName.endsWith('.ppt') || lowerName.endsWith('.pot') || lowerName.endsWith('.pps')) {
       return await parseLegacyPPTFile(file);
     }
-    if (!lowerName.endsWith('.pptx')) {
-      throw new Error('Định dạng tệp không hợp lệ. Vui lòng chọn tệp có đuôi .pptx hoặc .ppt');
+    // Tệp chuẩn OpenXML (zip) cùng cấu trúc ppt/presentation.xml như .pptx: .ppsx (trình chiếu), .potx (mẫu)
+    // dùng chung được pipeline parser đầy đủ bên dưới.
+    if (!lowerName.endsWith('.pptx') && !lowerName.endsWith('.ppsx') && !lowerName.endsWith('.potx')) {
+      throw new Error('Định dạng tệp không hợp lệ. Vui lòng chọn tệp PowerPoint (.pptx, .ppsx, .potx, .ppt, .pps, .pot).');
     }
 
     const arrayBuffer = await file.arrayBuffer();

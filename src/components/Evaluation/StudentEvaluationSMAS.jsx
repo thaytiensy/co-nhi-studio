@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { 
   ClipboardCheck,
   Edit3,
@@ -29,6 +29,7 @@ import {
 } from '../../utils/smasEvaluationBridge';
 import { showToast } from '../../utils/toastService';
 import { syncStorageToFirebase } from '../../utils/firebaseDatabaseService';
+import StudentRow from './StudentRow';
 
 // Ngân hàng nhận xét môn Mĩ thuật chuẩn Thông tư 27/2020/TT-BGDĐT
 const TT27_COMMENTS_BANK = {
@@ -169,7 +170,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   const [periodicPeriod, setPeriodicPeriod] = useState('GK'); // 'GK' | 'CK' | 'CN'
 
   // Đổi nhanh mức đánh giá Tuần (T -> H -> C -> xóa)
-  const handleToggleWeeklyLevel = (studentId, weekNum) => {
+  const handleToggleWeeklyLevel = useCallback((studentId, weekNum) => {
     setStudents(prev => prev.map(st => {
       if (st.id !== studentId) return st;
       const weekly = st.weeklyLevels || {};
@@ -189,7 +190,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
         weeklyLevels: updated
       };
     }));
-  };
+  }, []);
 
   // Tab lọc xem theo kỳ: 'TX' (Thường xuyên), 'GK' (Giữa kì), 'CK' (Cuối kì), 'CN' (Cả năm)
   const [activePeriodTab, setActivePeriodTab] = useState('TX');
@@ -832,9 +833,9 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   };
 
   // Sửa trường thông tin học sinh (tên, lớp, mã)
-  const handleUpdateStudent = (id, field, value) => {
+  const handleUpdateStudent = useCallback((id, field, value) => {
     setStudents(prev => prev.map(student => student.id === id ? { ...student, [field]: value } : student));
-  };
+  }, []);
 
   // Thêm học sinh mới
   const handleAddStudent = () => {
@@ -857,7 +858,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   };
 
   // Xóa học sinh
-  const handleDeleteStudent = (id) => {
+  const handleDeleteStudent = useCallback((id) => {
     setStudents(prev => prev.filter(student => student.id !== id));
     setSelectedIds(prev => {
       if (!prev.has(id)) return prev;
@@ -865,16 +866,16 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       next.delete(id);
       return next;
     });
-  };
+  }, []);
 
   // Tick chọn / bỏ chọn 1 học sinh để sửa điểm hoặc xóa hàng loạt theo đúng các ô đã chọn
-  const handleToggleSelectOne = (id) => {
+  const handleToggleSelectOne = useCallback((id) => {
     setSelectedIds(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  };
+  }, []);
 
   // Tick chọn / bỏ chọn toàn bộ học sinh đang hiển thị (theo lớp và từ khóa tìm kiếm hiện tại)
   const handleToggleSelectAll = () => {
@@ -898,13 +899,13 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   };
 
   // Sao chép 1 dòng nhận xét để dán vào Web SMAS
-  const handleCopySingle = (index, text) => {
+  const handleCopySingle = useCallback((index, text) => {
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(text);
     }
     setCopiedIndex(index);
     setTimeout(() => setCopiedIndex(null), 2000);
-  };
+  }, []);
 
   // Đổi nhận xét tránh trùng cho lớp đang chọn
   const handleShuffleComments = () => {
@@ -942,7 +943,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   };
 
   // Thay đổi mức đánh giá định kỳ (Giữa kỳ hoặc Cuối kỳ các đợt GK1, CK1, GK2, CK2, CN)
-  const handlePeriodicLevelChange = (id, periodKey, newLevel) => {
+  const handlePeriodicLevelChange = useCallback((id, periodKey, newLevel) => {
     setStudents(prev => prev.map(student => {
       if (student.id !== id) return student;
       const bank = PERIODIC_COMMENTS_BANK[periodKey]?.[newLevel] || 
@@ -994,10 +995,10 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       }
       return student;
     }));
-  };
+  }, []);
 
   // Sửa trực tiếp nhận xét định kỳ (Giữa kỳ, Cuối kỳ hoặc Cả năm)
-  const handlePeriodicCommentChange = (id, periodKey, newComment) => {
+  const handlePeriodicCommentChange = useCallback((id, periodKey, newComment) => {
     setStudents(prev => prev.map(student => {
       if (student.id !== id) return student;
       if (periodKey === 'GK' || periodKey === 'GK1') {
@@ -1017,7 +1018,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       }
       return student;
     }));
-  };
+  }, []);
 
   // Tổng hợp tự động điểm và nhận xét định kỳ (Giữa kỳ hoặc Cuối kỳ)
   const handleSynthesizePeriodic = (targetPeriod = 'GK') => {
@@ -1867,11 +1868,14 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
               </div>
             </div>
 
-            <div className="overflow-x-auto max-w-full">
+            {/* Khung bảng có chiều cao cố định + tự cuộn riêng (dọc & ngang): thanh kéo ngang luôn
+                nằm ngay sát đáy khung đang nhìn thấy, không cần cuộn hết trang xuống đáy bảng mới thấy
+                được như trước (đặc biệt quan trọng với lớp 500+ học sinh). */}
+            <div className="overflow-auto max-w-full max-h-[65vh]">
               <table className="w-full text-left border-collapse min-w-max">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                    <th className="py-2.5 px-1 w-14 text-center sticky left-0 bg-slate-50 z-20 border-r border-slate-200">
+                    <th className="py-2.5 px-1 w-14 text-center sticky top-0 left-0 bg-slate-50 z-30 border-r border-slate-200">
                       <div className="flex flex-col items-center gap-0.5">
                         <input
                           type="checkbox"
@@ -1883,11 +1887,11 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                         <span className="text-[9px]">STT</span>
                       </div>
                     </th>
-                    <th className="py-2.5 px-3 min-w-44 sticky left-[56px] bg-slate-50 z-20 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
-                    <th className="py-2.5 px-2 w-16 text-center border-r border-slate-200">Lớp</th>
-                    <th className="py-2.5 px-2 w-20 text-center font-mono border-r border-slate-200">Mã HS</th>
+                    <th className="py-2.5 px-3 min-w-44 sticky top-0 left-[56px] bg-slate-50 z-30 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
+                    <th className="py-2.5 px-2 w-16 text-center sticky top-0 z-20 bg-slate-50 border-r border-slate-200">Lớp</th>
+                    <th className="py-2.5 px-2 w-20 text-center font-mono sticky top-0 z-20 bg-slate-50 border-r border-slate-200">Mã HS</th>
                     {viewMode === 'weekly' && (
-                      <th className="py-2.5 px-2 w-20 text-center border-r border-slate-200">Cam Chấm</th>
+                      <th className="py-2.5 px-2 w-20 text-center sticky top-0 z-20 bg-slate-50 border-r border-slate-200">Cam Chấm</th>
                     )}
 
                     {/* 35 Cột Tuần (T1 -> T35) */}
@@ -1896,7 +1900,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                         {Array.from({ length: 35 }, (_, i) => i + 1).map((w) => (
                           <th
                             key={w}
-                            className={`py-2 px-1 text-center w-8 min-w-8 text-[11px] border-l border-slate-200 ${
+                            className={`py-2 px-1 text-center w-8 min-w-8 text-[11px] sticky top-0 z-20 border-l border-slate-200 ${
                               w % 2 === 0 ? 'bg-amber-50/50 text-amber-900' : 'bg-slate-50 text-slate-700'
                             }`}
                             title={`Tuần ${w}`}
@@ -1910,7 +1914,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                     {/* Sổ Tổng Hợp Định Kỳ Chuẩn Mẫu SMAS (Không có 35 tuần, chuẩn mẫu SMAS tính từ sổ thường xuyên) */}
                     {viewMode === 'periodic' && (
                       <>
-                        <th className="py-2.5 px-3 w-36 text-center bg-purple-50/80 text-purple-900 border-l border-slate-200">
+                        <th className="py-2.5 px-3 w-36 text-center sticky top-0 z-20 bg-purple-50/80 text-purple-900 border-l border-slate-200">
                           Mức {
                             periodicPeriod === 'GK2' ? 'Giữa Kì II (GK2)' :
                             periodicPeriod === 'CK2' ? 'Cuối Kì II (CK2)' :
@@ -1919,13 +1923,13 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                             'Giữa Kì I (GK1)'
                           }
                         </th>
-                        <th className="py-2.5 px-4 min-w-96 border-l border-slate-200">
+                        <th className="py-2.5 px-4 min-w-96 sticky top-0 z-20 bg-slate-50 border-l border-slate-200">
                           Nội Dung Nhận Xét (Chuẩn SMAS Viettel & TT27)
                         </th>
                       </>
                     )}
 
-                    <th className="py-2.5 px-2 w-20 text-center border-l border-slate-200">Thao Tác</th>
+                    <th className="py-2.5 px-2 w-20 text-center sticky top-0 z-20 bg-slate-50 border-l border-slate-200">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
@@ -1944,196 +1948,27 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                       </td>
                     </tr>
                   ) : (
-                    displayedStudents.map((st, idx) => {
-                      const currentPeriodLevel = 
-                        (periodicPeriod === 'GK' || periodicPeriod === 'GK1') ? (st.gk1Level || st.gkLevel || st.level)
-                        : (periodicPeriod === 'CK' || periodicPeriod === 'CK1') ? (st.ck1Level || st.ckLevel || st.level)
-                        : periodicPeriod === 'GK2' ? (st.gk2Level || st.gkLevel || st.level)
-                        : periodicPeriod === 'CK2' ? (st.ck2Level || st.ckLevel || st.level)
-                        : (st.cnLevel || st.ck2Level || st.ckLevel || st.level);
-
-                      const currentPeriodComment = 
-                        (periodicPeriod === 'GK' || periodicPeriod === 'GK1') ? (st.gk1Comment || st.gkComment || st.comment || '')
-                        : (periodicPeriod === 'CK' || periodicPeriod === 'CK1') ? (st.ck1Comment || st.ckComment || st.comment || '')
-                        : periodicPeriod === 'GK2' ? (st.gk2Comment || st.gkComment || st.comment || '')
-                        : periodicPeriod === 'CK2' ? (st.ck2Comment || st.ckComment || st.comment || '')
-                        : (st.cnComment || st.ck2Comment || st.ckComment || st.comment || '');
-
-                      const hasCamHistory = Array.isArray(st.camHistory) && st.camHistory.length > 0;
-                      const weekly = st.weeklyLevels || {};
-
-                      // Thống kê nhanh tiến độ các tuần
-                      let tCount = 0, hCount = 0, cCount = 0;
-                      for (let w = 1; w <= 35; w++) {
-                        const lvl = weekly[w] || weekly[String(w)];
-                        if (lvl === 'T') tCount++;
-                        else if (lvl === 'H') hCount++;
-                        else if (lvl === 'C') cCount++;
-                      }
-                      const totalWeekly = tCount + hCount + cCount;
-
-                      const isRowSelected = selectedIds.has(st.id);
-
-                      return (
-                        <tr key={st.id || idx} className={`hover:bg-slate-50/80 transition-colors border-b border-slate-100 ${isRowSelected ? 'bg-purple-50/50' : ''}`}>
-                          <td className={`py-2 px-1 text-center sticky left-0 z-10 border-r border-slate-100 ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
-                            <div className="flex flex-col items-center gap-0.5">
-                              <input
-                                type="checkbox"
-                                checked={isRowSelected}
-                                onChange={() => handleToggleSelectOne(st.id)}
-                                className="w-3.5 h-3.5 accent-purple-600 cursor-pointer"
-                              />
-                              <span className="font-bold text-slate-400 text-[10px]">{idx + 1}</span>
-                            </div>
-                          </td>
-                          <td className={`py-2 px-2 sticky left-[56px] z-10 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
-                            <input
-                              type="text"
-                              value={st.name}
-                              onChange={(e) => handleUpdateStudent(st.id, 'name', e.target.value)}
-                              className="w-full px-1.5 py-0.5 font-bold text-slate-800 bg-transparent hover:bg-slate-50 hover:border hover:border-slate-200 rounded focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-400 text-xs"
-                            />
-                          </td>
-                          <td className="py-2 px-1 text-center border-r border-slate-100">
-                            <input
-                              type="text"
-                              value={st.className || className}
-                              onChange={(e) => handleUpdateStudent(st.id, 'className', e.target.value)}
-                              className="w-14 text-center px-1 py-0.5 text-xs text-slate-700 bg-transparent hover:bg-slate-50 hover:border hover:border-slate-200 rounded focus:bg-white focus:outline-none"
-                            />
-                          </td>
-                          <td className="py-2 px-2 font-mono font-bold text-slate-600 text-[11px] text-center border-r border-slate-100">
-                            {st.id}
-                          </td>
-                          {viewMode === 'weekly' && (
-                            <td className="py-2 px-1 text-center">
-                              {hasCamHistory ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedStudentForCamModal(st)}
-                                  className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
-                                  title="Bấm để xem lại ảnh và điểm các bài vẽ đã chấm qua camera"
-                                >
-                                  <Camera className="w-3 h-3 text-rose-600" />
-                                  <span>{st.camHistory.length}</span>
-                                </button>
-                              ) : onNavigateToCamera ? (
-                                <button
-                                  type="button"
-                                  onClick={onNavigateToCamera}
-                                  className="text-[10px] font-bold text-slate-300 hover:text-rose-600 cursor-pointer"
-                                  title="Chấm bài vẽ cho em này bằng Camera"
-                                >
-                                  <Camera className="w-3 h-3 inline" />
-                                </button>
-                              ) : (
-                                <span className="text-slate-300 text-xs">—</span>
-                              )}
-                            </td>
-                          )}
-
-                          {/* 35 Cột Tuần (T1 -> T35) */}
-                          {viewMode === 'weekly' && (
-                            <>
-                              {Array.from({ length: 35 }, (_, i) => i + 1).map((w) => {
-                                const lvl = weekly[w] || weekly[String(w)] || '';
-                                return (
-                                  <td
-                                    key={w}
-                                    className="py-1 px-0.5 text-center border-l border-slate-100 w-8 min-w-8"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleWeeklyLevel(st.id, w)}
-                                      className={`w-7 h-7 rounded-md font-black text-xs transition-all cursor-pointer flex items-center justify-center mx-auto active:scale-90 ${
-                                        lvl === 'T'
-                                          ? 'bg-emerald-600 text-white shadow-xs font-black'
-                                          : lvl === 'H'
-                                          ? 'bg-blue-600 text-white shadow-xs font-black'
-                                          : lvl === 'C'
-                                          ? 'bg-rose-600 text-white shadow-xs font-black'
-                                          : 'text-slate-300 hover:text-slate-700 hover:bg-slate-100 hover:border-slate-300 border border-dashed border-slate-200 text-[11px]'
-                                      }`}
-                                      title={`Tuần ${w}: ${lvl ? `Mức ${lvl}` : 'Chưa nhập'}. Bấm để đổi (T ➔ H ➔ C ➔ —)`}
-                                    >
-                                      {lvl || '—'}
-                                    </button>
-                                  </td>
-                                );
-                              })}
-                            </>
-                          )}
-
-                          {/* Cột Sổ Tổng Hợp Định Kỳ & Nhận Xét Chuẩn SMAS */}
-                          {viewMode === 'periodic' && (
-                            <>
-                              {/* Mức Định Kỳ (GK, CK, CN) */}
-                              <td className="py-2 px-2 border-l border-slate-100 bg-purple-50/20 text-center">
-                                <div className="flex items-center justify-center gap-1">
-                                  {[
-                                    { key: 'T', activeCls: 'bg-emerald-600 text-white border-emerald-700 shadow-sm' },
-                                    { key: 'H', activeCls: 'bg-blue-600 text-white border-blue-700 shadow-sm' },
-                                    { key: 'C', activeCls: 'bg-rose-600 text-white border-rose-700 shadow-sm' },
-                                  ].map(lvl => (
-                                    <button
-                                      key={lvl.key}
-                                      type="button"
-                                      onClick={() => handlePeriodicLevelChange(st.id, periodicPeriod, lvl.key)}
-                                      className={`px-2 py-1 text-xs font-black rounded border transition-all cursor-pointer ${
-                                        currentPeriodLevel === lvl.key
-                                          ? `${lvl.activeCls} scale-105`
-                                          : 'bg-white text-slate-400 border-slate-200 hover:bg-slate-100'
-                                      }`}
-                                      title={`Mức ${lvl.key}`}
-                                    >
-                                      {lvl.key}
-                                    </button>
-                                  ))}
-                                </div>
-                              </td>
-
-                              {/* Lời Nhận Xét Tổng Hợp Định Kỳ Chuẩn TT27 & SMAS */}
-                              <td className="py-2 px-3 border-l border-slate-100">
-                                <textarea
-                                  value={currentPeriodComment}
-                                  onChange={(e) => handlePeriodicCommentChange(st.id, periodicPeriod, e.target.value)}
-                                  rows={2}
-                                  placeholder="Nội dung nhận xét chuẩn TT27 & SMAS (bấm '⚡ Tính Từ Sổ Thường Xuyên' để tự động điền)..."
-                                  className="w-full p-2 text-xs text-slate-700 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-400 resize-y font-sans leading-relaxed"
-                                />
-                              </td>
-                            </>
-                          )}
-
-                          {/* Thao tác */}
-                          <td className="py-2 px-2 text-center border-l border-slate-100">
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleCopySingle(idx, currentPeriodComment || `${st.name}: ${st.level || 'Chưa đánh giá'}`)}
-                                className="p-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 text-slate-600 rounded-lg transition-all cursor-pointer"
-                                title="Sao chép thông tin/lời nhận xét"
-                              >
-                                {copiedIndex === idx ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteStudent(st.id)}
-                                className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
-                                title="Xóa học sinh này"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
+                    displayedStudents.map((st, idx) => (
+                      <StudentRow
+                        key={st.id || idx}
+                        student={st}
+                        idx={idx}
+                        viewMode={viewMode}
+                        periodicPeriod={periodicPeriod}
+                        isRowSelected={selectedIds.has(st.id)}
+                        isCopied={copiedIndex === idx}
+                        defaultClassName={className}
+                        onNavigateToCamera={onNavigateToCamera}
+                        onOpenCamHistory={setSelectedStudentForCamModal}
+                        onToggleSelect={handleToggleSelectOne}
+                        onUpdateStudent={handleUpdateStudent}
+                        onToggleWeeklyLevel={handleToggleWeeklyLevel}
+                        onPeriodicLevelChange={handlePeriodicLevelChange}
+                        onPeriodicCommentChange={handlePeriodicCommentChange}
+                        onCopy={handleCopySingle}
+                        onDelete={handleDeleteStudent}
+                      />
+                    ))
                   )}
                 </tbody>
               </table>

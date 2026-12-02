@@ -7,8 +7,6 @@ import {
   saveProjectToLocal,
   loadProjectFromLocal,
   loadProjectFromStorage,
-  saveOfficeDocToStorage,
-  loadOfficeDocFromStorage,
   importProjectFile,
   saveProjectDraftToLocal,
   getProjectDraftFromLocal,
@@ -25,7 +23,6 @@ const ArtCameraRubric = React.lazy(() => import('./components/ArtCamera/ArtCamer
 const StudentEvaluationSMAS = React.lazy(() => import('./components/Evaluation/StudentEvaluationSMAS'));
 const OfflinePedagogyAssistant = React.lazy(() => import('./components/Assistant/OfflinePedagogyAssistant'));
 const PPTXPreviewModal = React.lazy(() => import('./components/SlideEditor/PPTXPreviewModal'));
-const UniversalOfficeViewerModal = React.lazy(() => import('./components/Office/UniversalOfficeViewerModal'));
 const VideoGuideModal = React.lazy(() => import('./components/VideoGuide/VideoGuideModal'));
 const AdminModal = React.lazy(() => import('./components/Admin/AdminModal'));
 const InstallAppModal = React.lazy(() => import('./components/Install/InstallAppModal'));
@@ -262,16 +259,6 @@ export default function App() {
       }
     }).catch(() => {});
 
-    // Nạp tệp tài liệu văn phòng Office (Word, Excel, PDF) đã tải lên gần nhất
-    loadOfficeDocFromStorage(email).then((savedOffice) => {
-      if (savedOffice && savedOffice.docData) {
-        setOfficeDocData(savedOffice.docData);
-        if (savedOffice.subTab) {
-          setOfficeSubTab(savedOffice.subTab);
-        }
-      }
-    }).catch(() => {});
-
     // Kiểm tra bản nháp chưa lưu riêng của người dùng này
     try {
       const draft = getProjectDraftFromLocal(email);
@@ -371,20 +358,10 @@ export default function App() {
     }
   });
 
-  // PPTX & Universal Document Import states
+  // PPTX Import states
   const [pptxPreviewData, setPptxPreviewData] = useState(null);
-  const [universalDocData, setUniversalDocData] = useState(null);
   const [isImportingPPTX, setIsImportingPPTX] = useState(false);
-  const [officeSubTab, setOfficeSubTab] = useState('pptx');
-  const [officeDocData, setOfficeDocData] = useState(null);
   const pptxFileInputRef = useRef(null);
-
-  const handleOfficeSubTabChange = (newSubTab) => {
-    setOfficeSubTab(newSubTab);
-    if (officeDocData) {
-      saveOfficeDocToStorage(officeDocData, newSubTab, currentUserSession?.email);
-    }
-  };
 
   // Listener bắt sự kiện cài đặt PWA và phím tắt quản trị
   useEffect(() => {
@@ -572,11 +549,12 @@ export default function App() {
     }
   };
 
-  // Import native .conhi project hoặc tự động nhận diện nếu người dùng chọn .pptx hoặc .ppt
+  // Import native .conhi project hoặc tự động nhận diện nếu người dùng chọn tệp PowerPoint
   const handleImportProject = async (file) => {
     if (!file) return;
     const lowerName = file.name.toLowerCase();
-    if (lowerName.endsWith('.pptx') || lowerName.endsWith('.ppt')) {
+    const pptExts = ['.pptx', '.ppsx', '.potx', '.ppt', '.pps', '.pot'];
+    if (pptExts.some(ext => lowerName.endsWith(ext))) {
       setIsImportingPPTX(true);
       try {
         const { parsePPTXFile } = await import('./utils/pptxImportService');
@@ -618,59 +596,38 @@ export default function App() {
     }
   };
 
-  // Handle Office & Document file chosen (.pptx, .docx, .xlsx, .pdf, .txt)
+  // Xử lý khi chọn tệp PowerPoint (.pptx, .ppsx, .potx, .ppt, .pps, .pot)
   const handlePPTXFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const ext = file.name.split('.').pop().toLowerCase();
+    const supportedExts = ['pptx', 'ppsx', 'potx', 'ppt', 'pps', 'pot'];
+    if (!supportedExts.includes(ext)) {
+      showToast('Chỉ hỗ trợ tệp PowerPoint: .pptx, .ppsx, .potx, .ppt, .pps, .pot', 'error');
+      return;
+    }
+
     setIsImportingPPTX(true);
     try {
-      const ext = file.name.split('.').pop().toLowerCase();
-      if (ext === 'pptx' || ext === 'ppt') {
-        const { parsePPTXFile } = await import('./utils/pptxImportService');
-        const result = await parsePPTXFile(file);
-        if (result && result.slides && result.slides.length > 0) {
-          handleConfirmOpenPPTX(result.slides, file.name);
-          setOfficeSubTab('pptx');
-          setActiveTab('editor');
-          const cleanTitle = file.name.replace(/\.(pptx|ppt)$/i, '').replace(/_/g, ' ');
-          saveProjectToLocal({ title: cleanTitle, slides: result.slides }, currentUserSession?.email);
-          clearProjectDraft(currentUserSession?.email);
-          setIsSaved(true);
-          const noticeMsg = result.isLegacyPpt 
-            ? `Đã mở và lưu bài giảng từ file PowerPoint cũ "${file.name}" (${result.slides.length} trang)!`
-            : `Đã mở và lưu thành công bài giảng PowerPoint "${file.name}" (${result.slides.length} trang)!`;
-          showToast(noticeMsg, 'success');
-        } else {
-          showToast('Tệp PowerPoint không có slide hoặc không đọc được.', 'error');
-        }
+      const { parsePPTXFile } = await import('./utils/pptxImportService');
+      const result = await parsePPTXFile(file);
+      if (result && result.slides && result.slides.length > 0) {
+        handleConfirmOpenPPTX(result.slides, file.name);
+        setActiveTab('editor');
+        const cleanTitle = file.name.replace(/\.(pptx|ppsx|potx|ppt|pps|pot)$/i, '').replace(/_/g, ' ');
+        saveProjectToLocal({ title: cleanTitle, slides: result.slides }, currentUserSession?.email);
+        clearProjectDraft(currentUserSession?.email);
+        setIsSaved(true);
+        const noticeMsg = result.isLegacyPpt
+          ? `Đã mở và lưu bài giảng từ file PowerPoint cũ "${file.name}" (${result.slides.length} trang)!`
+          : `Đã mở và lưu thành công bài giảng PowerPoint "${file.name}" (${result.slides.length} trang)!`;
+        showToast(noticeMsg, 'success');
       } else {
-        const { parseUniversalDocument } = await import('./utils/universalDocumentService');
-        const result = await parseUniversalDocument(file);
-        if (result.success) {
-          setOfficeDocData(result);
-          setActiveTab('editor');
-          let subTab = 'docx';
-          if (ext === 'docx' || ext === 'doc' || ext === 'txt') {
-            subTab = 'docx';
-            setOfficeSubTab('docx');
-            showToast(`Đã mở và lưu thành công tệp Giáo Án Word "${file.name}"!`, 'success');
-          } else if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
-            subTab = 'xlsx';
-            setOfficeSubTab('xlsx');
-            showToast(`Đã mở và lưu thành công tệp Bảng Tính Excel "${file.name}"!`, 'success');
-          } else if (ext === 'pdf') {
-            subTab = 'pdf';
-            setOfficeSubTab('pdf');
-            showToast(`Đã mở và lưu thành công tệp Tài Liệu PDF "${file.name}"!`, 'success');
-          }
-          saveOfficeDocToStorage(result, subTab, currentUserSession?.email);
-        } else {
-          showToast(result.error || 'Lỗi đọc tệp tài liệu', 'error');
-        }
+        showToast('Tệp PowerPoint không có slide hoặc không đọc được.', 'error');
       }
     } catch (err) {
-      showToast(err.message || 'Lỗi đọc tệp tài liệu', 'error');
+      showToast(err.message || 'Lỗi đọc tệp PowerPoint', 'error');
     } finally {
       setIsImportingPPTX(false);
     }
@@ -946,7 +903,6 @@ export default function App() {
                       setSlides(targetSlides);
                       setCurrentSlideIndex(0);
                       setSlideEditorResetKey(k => k + 1);
-                      setOfficeSubTab('pptx');
                       saveProjectToLocal({ title, slides: targetSlides }, currentUserSession?.email);
                       clearProjectDraft(currentUserSession?.email);
                       setIsSaved(true);
@@ -961,7 +917,6 @@ export default function App() {
                     setProjectTitle(title);
                     setCurrentSlideIndex(0);
                     setSlideEditorResetKey(k => k + 1);
-                    setOfficeSubTab('pptx');
                     saveProjectToLocal({ title, slides: importedSlides }, currentUserSession?.email);
                     clearProjectDraft(currentUserSession?.email);
                     setIsSaved(true);
@@ -993,10 +948,6 @@ export default function App() {
                   setIsPresentationOpen={setIsPresentationOpen}
                   showAssistant={isAssistantOpen}
                   setShowAssistant={setIsAssistantOpen}
-                  onUploadDocument={handleTriggerPPTXUpload}
-                  officeSubTab={officeSubTab}
-                  onChangeOfficeSubTab={handleOfficeSubTabChange}
-                  officeDocData={officeDocData}
                 />
               )}
 
@@ -1101,14 +1052,6 @@ export default function App() {
           />
         )}
 
-        {/* 4b. Universal Office & Document Viewer Modal */}
-        {universalDocData && (
-          <UniversalOfficeViewerModal
-            docData={universalDocData}
-            onClose={() => setUniversalDocData(null)}
-            onOpenInEditor={handleConfirmOpenPPTX}
-          />
-        )}
 
         {/* 5. Video Guide (7-Minute Presentation) Modal */}
         {isVideoGuideOpen && (

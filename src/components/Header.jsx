@@ -142,7 +142,7 @@ export default function Header({
                 setShowUserMenu(false);
               }}
               className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-              title="Mở hoặc quản lý tệp bài giảng, Office (.pptx, .ppt, .docx, .xlsx, .pdf, .conhi)"
+              title="Mở hoặc quản lý tệp bài giảng PowerPoint (.pptx, .ppsx, .potx, .ppt, .pps, .pot, .conhi)"
             >
               <FolderOpen className="w-3.5 h-3.5 text-amber-600" />
               <span className="hidden sm:inline">Tệp</span>
@@ -160,23 +160,15 @@ export default function Header({
                 >
                   <Upload className="w-4 h-4 text-amber-600 shrink-0" />
                   <div>
-                    <div className="font-extrabold">Mở Mọi File Office</div>
-                    <div className="text-[10px] text-amber-700/80 font-normal">.pptx, .ppt cũ 97-2003, .docx, .xlsx, .pdf</div>
+                    <div className="font-extrabold">Tải Mọi File PowerPoint</div>
+                    <div className="text-[10px] text-amber-700/80 font-normal">.pptx, .ppsx, .potx, .ppt/.pps/.pot cũ 97-2003</div>
                   </div>
-                </button>
-
-                <button
-                  onClick={onUploadPPTX}
-                  className="w-full px-3.5 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
-                >
-                  <Presentation className="w-4 h-4 text-orange-500 shrink-0" />
-                  <span>Tải giáo án PowerPoint (.pptx)</span>
                 </button>
 
                 <label className="w-full px-3.5 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
                   <FileCode2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span>Mở tệp từ máy (.conhi, .pptx, .ppt)</span>
-                  <input type="file" accept=".conhi,.json,.pptx,.ppt" className="hidden" onChange={handleFileInput} />
+                  <span>Mở tệp từ máy (.conhi, PowerPoint)</span>
+                  <input type="file" accept=".conhi,.json,.pptx,.ppsx,.potx,.ppt,.pps,.pot" className="hidden" onChange={handleFileInput} />
                 </label>
 
                 <div className="border-t border-slate-100 my-1"></div>
