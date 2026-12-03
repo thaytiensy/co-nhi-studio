@@ -667,7 +667,7 @@ export default function PageAgentCopilot({
         ref={widgetRootRef}
         data-browser-use-ignore="true"
         data-page-agent-not-interactive="true"
-        className="fixed bottom-20 left-4 md:left-64 md:bottom-5 z-[70] flex flex-col items-start gap-3"
+        className="fixed bottom-20 left-4 md:left-4 md:bottom-[175px] z-[70] flex flex-col items-start gap-3"
       >
         {isOpen && (
           <section
