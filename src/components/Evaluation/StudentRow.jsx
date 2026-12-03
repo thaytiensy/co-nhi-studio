@@ -17,6 +17,7 @@ function StudentRow({
   onToggleSelect,
   onUpdateStudent,
   onToggleWeeklyLevel,
+  onClearWeeklyLevel,
   onPeriodicLevelChange,
   onPeriodicCommentChange,
   onCopy,
@@ -114,6 +115,7 @@ function StudentRow({
                 <button
                   type="button"
                   onClick={() => onToggleWeeklyLevel(st.id, w)}
+                  onContextMenu={(e) => { e.preventDefault(); onClearWeeklyLevel?.(st.id, w); }}
                   className={`w-7 h-7 rounded-md font-black text-xs transition-all cursor-pointer flex items-center justify-center mx-auto active:scale-90 ${
                     lvl === 'T'
                       ? 'bg-emerald-600 text-white shadow-xs font-black'
@@ -123,7 +125,7 @@ function StudentRow({
                       ? 'bg-rose-600 text-white shadow-xs font-black'
                       : 'text-slate-300 hover:text-slate-700 hover:bg-slate-100 hover:border-slate-300 border border-dashed border-slate-200 text-[11px]'
                   }`}
-                  title={`Tuần ${w}: ${lvl ? `Mức ${lvl}` : 'Chưa nhập'}. Bấm để đổi (T ➔ H ➔ C ➔ —)`}
+                  title={`Tuần ${w}: ${lvl ? `Mức ${lvl}` : 'Chưa nhập'}. Bấm trái để đổi (T ➔ H ➔ C ➔ —), bấm chuột phải để xóa ngay về trống`}
                 >
                   {lvl || '—'}
                 </button>
@@ -147,13 +149,13 @@ function StudentRow({
                 <button
                   key={lvl.key}
                   type="button"
-                  onClick={() => onPeriodicLevelChange(st.id, periodicPeriod, lvl.key)}
+                  onClick={() => onPeriodicLevelChange(st.id, periodicPeriod, currentPeriodLevel === lvl.key ? '' : lvl.key)}
                   className={`px-2 py-1 text-xs font-black rounded border transition-all cursor-pointer ${
                     currentPeriodLevel === lvl.key
                       ? `${lvl.activeCls} scale-105`
                       : 'bg-white text-slate-400 border-slate-200 hover:bg-slate-100'
                   }`}
-                  title={`Mức ${lvl.key}`}
+                  title={currentPeriodLevel === lvl.key ? `Bấm lại để xóa mức ${lvl.key}` : `Mức ${lvl.key}`}
                 >
                   {lvl.key}
                 </button>

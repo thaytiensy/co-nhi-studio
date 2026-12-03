@@ -9,6 +9,7 @@ import { getStoredData, saveStoredData, mapSmasStudentsToEvaluations } from '../
 import { getActiveUserScope, getActiveUserEmail, sanitizeUserScope } from './userWorkspaceService.js';
 import { loadProjectFromLocal, loadProjectFromStorage, saveProjectToLocal } from './storageService.js';
 import { readSmasData, readSmasDataAsync, writeSmasData, getTeachingClassesKey } from './smasEvaluationBridge.js';
+import { showToast } from './toastService.js';
 
 const FIRESTORE_COLLECTION = 'conhi_studio_data';
 const FIRESTORE_DOCUMENT = 'latest_backup';
@@ -16,6 +17,7 @@ const MAX_CLOUD_PAYLOAD_BYTES = 850 * 1024; // An toàn dưới ngưỡng 1 MiB 
 
 let lastSyncTimestamp = null;
 let lastSyncStatus = 'idle'; // 'idle' | 'syncing' | 'synced' | 'error' | 'local_only'
+let lastNotifiedStatus = null; // dùng để chỉ hiện toast khi trạng thái CHUYỂN, tránh làm phiền người dùng
 const syncListeners = new Set();
 
 function notifyStatusChange() {
@@ -94,15 +96,17 @@ export function buildCloudSyncPayload({ dataToSync, projectData, smasData, teach
   }));
 
   // Kiểm tra kích thước payload; nếu vượt ngưỡng Firestore, tự động lược bỏ ảnh base64 quá nặng nhưng giữ nguyên dữ liệu học thuật
+  let trimmedMedia = false;
   let byteLength = new TextEncoder().encode(JSON.stringify(payload)).length;
   if (byteLength > MAX_CLOUD_PAYLOAD_BYTES && payload.smas?.students) {
     payload.smas.students = payload.smas.students.map((st) => ({
       ...st,
       camHistory: Array.isArray(st.camHistory)
-        ? st.camHistory.map((h) => ({ ...h, artworkThumb: '' }))
+        ? st.camHistory.map((h) => (h.artworkThumb ? { ...h, artworkThumb: '', _cloudMediaTrimmed: true } : h))
         : st.camHistory,
     }));
     byteLength = new TextEncoder().encode(JSON.stringify(payload)).length;
+    trimmedMedia = true;
   }
   if (byteLength > MAX_CLOUD_PAYLOAD_BYTES && Array.isArray(payload.project?.slides)) {
     payload.project.slides = payload.project.slides.map((slide) => ({
@@ -115,7 +119,12 @@ export function buildCloudSyncPayload({ dataToSync, projectData, smasData, teach
           )
         : [],
     }));
+    trimmedMedia = true;
   }
+
+  // Cờ nội bộ báo cho syncStorageToFirebase biết đã phải lược bỏ ảnh để Thầy/Cô được thông báo rõ ràng,
+  // không bị mất ảnh trên Cloud một cách âm thầm. Bị xóa khỏi payload thật trước khi ghi lên Firestore.
+  payload._cloudMediaWasTrimmed = trimmedMedia;
 
   return payload;
 }
@@ -175,6 +184,10 @@ export async function syncStorageToFirebase(customData, userEmail) {
   if (!isOnline) {
     lastSyncStatus = 'offline';
     notifyStatusChange();
+    if (lastNotifiedStatus !== 'offline') {
+      showToast('⚠️ Mất kết nối Internet — dữ liệu chỉ đang lưu tạm trên máy này, chưa lên được Cloud. Hãy kiểm tra mạng.', 'warning', 8000);
+      lastNotifiedStatus = 'offline';
+    }
     return {
       success: false,
       mode: 'offline',
@@ -215,6 +228,10 @@ export async function syncStorageToFirebase(customData, userEmail) {
       scope,
     });
 
+    // Cờ nội bộ báo ảnh/file quá nặng đã bị lược bỏ khi đóng gói — không được ghi lên Firestore
+    const mediaWasTrimmed = Boolean(sanitizedPayload._cloudMediaWasTrimmed);
+    delete sanitizedPayload._cloudMediaWasTrimmed;
+
     await setDoc(docRef, {
       ...sanitizedPayload,
       ownerEmail,
@@ -231,6 +248,11 @@ export async function syncStorageToFirebase(customData, userEmail) {
     });
     lastSyncStatus = 'synced';
     notifyStatusChange();
+    lastNotifiedStatus = 'synced';
+
+    if (mediaWasTrimmed) {
+      showToast('⚠️ Đã đồng bộ lên Cloud, nhưng một số ảnh/file quá nặng (vượt giới hạn Firestore) đã KHÔNG được tải lên để không làm hỏng cả hồ sơ. Dữ liệu điểm số/kế hoạch vẫn an toàn; ảnh đó chỉ còn lưu trên máy này.', 'warning', 9000);
+    }
 
     const slidesCount = sanitizedPayload.project?.slides?.length || 0;
     const smasCount = sanitizedPayload.smas?.students?.length || 0;
@@ -239,6 +261,7 @@ export async function syncStorageToFirebase(customData, userEmail) {
       success: true,
       mode: 'firebase',
       timestamp: lastSyncTimestamp,
+      mediaWasTrimmed,
       syncedCounts: {
         plans: sanitizedPayload.plans.length,
         slides: slidesCount,
@@ -250,6 +273,10 @@ export async function syncStorageToFirebase(customData, userEmail) {
     console.error('[FirebaseSync] Lỗi đẩy dữ liệu lên Firestore:', error);
     lastSyncStatus = 'error';
     notifyStatusChange();
+    if (lastNotifiedStatus !== 'error') {
+      showToast(`❌ Đồng bộ Cloud thất bại: ${error.message || 'Lỗi kết nối Firebase Firestore'}. Dữ liệu vẫn được giữ trên máy này, sẽ tự thử lại.`, 'error', 9000);
+      lastNotifiedStatus = 'error';
+    }
     return {
       success: false,
       mode: 'error',

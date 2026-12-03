@@ -192,6 +192,19 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     }));
   }, []);
 
+  // Xóa nhanh 1 ô điểm Tuần về trống bằng 1 lần bấm (chuột phải), không cần bấm vòng qua T/H/C
+  const handleClearWeeklyLevel = useCallback((studentId, weekNum) => {
+    setStudents(prev => prev.map(st => {
+      if (st.id !== studentId) return st;
+      const weekly = st.weeklyLevels || {};
+      if (!weekly[weekNum] && !weekly[String(weekNum)]) return st;
+      const updated = { ...weekly };
+      delete updated[weekNum];
+      delete updated[String(weekNum)];
+      return { ...st, weeklyLevels: updated };
+    }));
+  }, []);
+
   // Tab lọc xem theo kỳ: 'TX' (Thường xuyên), 'GK' (Giữa kì), 'CK' (Cuối kì), 'CN' (Cả năm)
   const [activePeriodTab, setActivePeriodTab] = useState('TX');
   const [showSynthesisModal, setShowSynthesisModal] = useState(false);
@@ -947,16 +960,40 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     setTimeout(() => setExportNotice(''), 3000);
   };
 
+  // Xóa nhanh mức đánh giá (và nhận xét tự sinh) cho các em đã chọn, hoặc cả danh sách đang lọc nếu chưa chọn ai
+  const handleBatchClearLevel = () => {
+    const useSelection = selectedIds.size > 0;
+    const updated = students.map((st) => {
+      const inScope = useSelection
+        ? selectedIds.has(st.id)
+        : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
+      if (!inScope) return st;
+      return {
+        ...st,
+        level: '',
+        comment: st.commentSource === 'generated' ? '' : st.comment,
+        commentSource: st.commentSource === 'generated' ? undefined : st.commentSource
+      };
+    });
+    setStudents(updated);
+    setExportNotice(useSelection
+      ? `🧹 Đã xóa mức đánh giá của ${selectedIds.size} học sinh đã chọn!`
+      : `🧹 Đã xóa mức đánh giá của danh sách!`);
+    setTimeout(() => setExportNotice(''), 3000);
+  };
+
   // Thay đổi mức đánh giá định kỳ (Giữa kỳ hoặc Cuối kỳ các đợt GK1, CK1, GK2, CK2, CN)
   const handlePeriodicLevelChange = useCallback((id, periodKey, newLevel) => {
     setStudents(prev => prev.map(student => {
       if (student.id !== id) return student;
-      const bank = PERIODIC_COMMENTS_BANK[periodKey]?.[newLevel] || 
+      // Bấm lại mức đang chọn để xóa về trống: không gán nhận xét ngẫu nhiên, xóa luôn nhận xét tự sinh
+      const isClearing = !newLevel;
+      const bank = isClearing ? null : (PERIODIC_COMMENTS_BANK[periodKey]?.[newLevel] ||
                    PERIODIC_COMMENTS_BANK[periodKey]?.H ||
-                   (periodKey.startsWith('GK') ? PERIODIC_COMMENTS_BANK.GK[newLevel] : PERIODIC_COMMENTS_BANK.CK[newLevel]);
+                   (periodKey.startsWith('GK') ? PERIODIC_COMMENTS_BANK.GK[newLevel] : PERIODIC_COMMENTS_BANK.CK[newLevel]));
       const hash = String(student.id || student.name).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
       const newComment = bank ? bank[hash % bank.length] : '';
-      
+
       const shouldUpdate = (cur) => !cur || student.commentSource === 'periodic_synthesized';
 
       if (periodKey === 'GK' || periodKey === 'GK1') {
@@ -1487,6 +1524,13 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                 >
                   C
                 </button>
+                <button
+                  onClick={handleBatchClearLevel}
+                  className="px-1.5 py-0.5 text-[10.5px] font-black text-slate-500 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded cursor-pointer"
+                  title={selectedIds.size > 0 ? `Xóa mức đánh giá của ${selectedIds.size} học sinh đã chọn` : 'Xóa mức đánh giá của tất cả học sinh đang hiển thị'}
+                >
+                  Xóa
+                </button>
               </div>
 
               {/* Chỉ hiện khi có học sinh đang được tick chọn ô vuông ở cột STT */}
@@ -1982,6 +2026,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                         onToggleSelect={handleToggleSelectOne}
                         onUpdateStudent={handleUpdateStudent}
                         onToggleWeeklyLevel={handleToggleWeeklyLevel}
+                        onClearWeeklyLevel={handleClearWeeklyLevel}
                         onPeriodicLevelChange={handlePeriodicLevelChange}
                         onPeriodicCommentChange={handlePeriodicCommentChange}
                         onCopy={handleCopySingle}

@@ -206,6 +206,16 @@ export default function ArtCameraRubric({
       setSavedSmasNotice(`✓ Đã chuyển điểm [${overallLevel}] cho em ${studentName} (${selectedClass}) vào Sổ điểm - ${periodLabel}!`);
       setSmasState(readSmasData());
       setTimeout(() => setSavedSmasNotice(''), 6000);
+
+      if (res.isNewStudent) {
+        showToast(
+          `⚠️ Không tìm thấy em "${studentName}" có sẵn trong lớp ${selectedClass} của Sổ điểm SMAS — hệ thống đã tạo HỒ SƠ MỚI cho em. Nếu em này đã có sẵn trong Sổ điểm, hãy bấm "Mở Sổ Điểm SMAS" để kiểm tra và xóa hồ sơ trùng, rồi chọn đúng tên từ danh sách thả xuống trước khi lưu lại.`,
+          'warning',
+          10000
+        );
+      }
+    } else {
+      showToast(res.message || 'Không thể lưu điểm vào Sổ điểm SMAS. Vui lòng thử lại.', 'error', 6000);
     }
   };
 
