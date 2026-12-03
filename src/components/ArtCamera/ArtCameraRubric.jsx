@@ -107,6 +107,22 @@ export default function ArtCameraRubric({
     return sClass.toLowerCase() === curClass.toLowerCase();
   });
 
+  // Mức đánh giá ĐÚNG theo Kỳ/Tuần đang chọn để chấm (không lấy "level" chung chung,
+  // vì trường đó bị mọi lượt lưu điểm ở BẤT KỲ kỳ/tuần nào ghi đè, nên hễ có là hiện ra
+  // trên mọi học sinh dù kỳ/tuần hiện tại chưa hề được chấm -> tưởng app "mặc định" sẵn điểm).
+  const getContextLevel = (st) => {
+    if (!st) return '';
+    if (evaluationPeriod === 'TX') {
+      const w = st.weeklyLevels || {};
+      return w[selectedWeek] || w[String(selectedWeek)] || '';
+    }
+    if (evaluationPeriod === 'GK') return st.gkLevel || st.gk1Level || '';
+    if (evaluationPeriod === 'CK') return st.ckLevel || st.ck1Level || '';
+    if (evaluationPeriod === 'GK2') return st.gk2Level || '';
+    if (evaluationPeriod === 'CK2') return st.ck2Level || '';
+    return '';
+  };
+
   // Tự động đồng bộ học sinh đầu tiên trong lớp khi mới vào hoặc khi đổi lớp.
   // Không chạy khi Thầy/Cô đang tự tay sửa tên (tránh ghi đè sai sang học sinh khác khi lưu điểm).
   useEffect(() => {
@@ -123,9 +139,10 @@ export default function ArtCameraRubric({
     const first = studentsInSelectedClass[0];
     setSelectedStudentId(first.id);
     setStudentName(first.name);
-    if (first.level === 'T') {
+    const firstLvl = getContextLevel(first);
+    if (firstLvl === 'T') {
       setRubricLevels({ requirement: 3, technique: 3, creativity: 3, presentation: 2 });
-    } else if (first.level === 'C') {
+    } else if (firstLvl === 'C') {
       setRubricLevels({ requirement: 2, technique: 1, creativity: 1, presentation: 1 });
     } else {
       setRubricLevels({ requirement: 3, technique: 2, creativity: 2, presentation: 2 });
@@ -140,9 +157,8 @@ export default function ArtCameraRubric({
     const found = studentsInSelectedClass.find(s => s.id === stId);
     if (found) {
       setStudentName(found.name);
-      // Nếu học sinh đã có mức trước đó, gợi ý mức tương ứng
-      const weekly = found.weeklyLevels || {};
-      const curWeekLvl = weekly[selectedWeek] || weekly[String(selectedWeek)] || found.level;
+      // Nếu học sinh đã có mức trước đó ĐÚNG kỳ/tuần đang chấm, gợi ý mức tương ứng
+      const curWeekLvl = getContextLevel(found);
       if (curWeekLvl === 'T') {
         setRubricLevels({ requirement: 3, technique: 3, creativity: 3, presentation: 2 });
       } else if (curWeekLvl === 'C') {
@@ -911,7 +927,7 @@ export default function ArtCameraRubric({
                 <option value="">-- Chọn trong danh sách --</option>
                 {studentsInSelectedClass.map(st => (
                   <option key={st.id} value={st.id}>
-                    {st.name} ({st.level || 'Chưa đánh giá'})
+                    {st.name} ({getContextLevel(st) || 'Chưa đánh giá'})
                   </option>
                 ))}
               </select>

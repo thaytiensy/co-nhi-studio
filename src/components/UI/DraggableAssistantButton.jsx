@@ -12,7 +12,7 @@ export default function DraggableAssistantButton({ onClick, onDismiss }) {
   const dragStartRef = useRef({ startX: 0, startY: 0, initialPosX: 0, initialPosY: 0, moved: false, pointerId: null });
   const buttonRef = useRef(null);
 
-  // Khởi tạo tọa độ: Lấy từ LocalStorage hoặc mặc định góc dưới bên phải (cách đáy 96px để không che thanh công cụ)
+  // Khởi tạo tọa độ: Lấy từ LocalStorage hoặc mặc định góc dưới bên trái (dưới nút "Nâng cấp app")
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -25,9 +25,10 @@ export default function DraggableAssistantButton({ onClick, onDismiss }) {
     if (savedX !== null && savedY !== null) {
       setPos({ x: clampX(Number(savedX)), y: clampY(Number(savedY)) });
     } else {
+      // Mặc định góc dưới bên trái, ngay dưới nút "Nâng cấp app" (fixed bottom-24 left-4)
       setPos({
-        x: clampX(window.innerWidth - BUTTON_WIDTH - 24),
-        y: clampY(window.innerHeight - BUTTON_HEIGHT - 96)
+        x: clampX(16),
+        y: clampY(window.innerHeight - BUTTON_HEIGHT - 16)
       });
     }
 

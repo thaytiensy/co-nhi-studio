@@ -667,7 +667,7 @@ export default function PageAgentCopilot({
         ref={widgetRootRef}
         data-browser-use-ignore="true"
         data-page-agent-not-interactive="true"
-        className="fixed bottom-20 left-4 md:left-auto md:bottom-5 md:right-5 z-[70] flex flex-col items-start md:items-end gap-3"
+        className="fixed bottom-24 left-4 z-[70] flex flex-col items-start gap-3"
       >
         {isOpen && (
           <section
@@ -994,12 +994,12 @@ export default function PageAgentCopilot({
           </section>
         )}
 
-        {/* Nút nổi góc màn hình */}
+        {/* Nút nổi cố định cột trái: dẫn thẳng tới trang nâng cấp gói Pro */}
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          aria-label="Mở Trợ lý AI thao tác trang"
+          onClick={handleOpenProModal}
+          aria-label="Nâng cấp app"
+          title="Nâng cấp app"
           className="group inline-flex items-center gap-2 rounded-full border border-white/70 bg-slate-900/90 hover:bg-slate-900 text-white px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.45)] backdrop-blur-xl transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
         >
           <span className="relative flex h-2.5 w-2.5">
@@ -1033,7 +1033,7 @@ export default function PageAgentCopilot({
           ) : (
             <Sparkles className="w-4 h-4 text-amber-300" />
           )}
-          <span className="text-xs font-bold tracking-tight">Trợ lý AI</span>
+          <span className="text-xs font-bold tracking-tight">Nâng cấp app</span>
           {isPro && (
             <span className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-[10px] font-black">
               PRO
