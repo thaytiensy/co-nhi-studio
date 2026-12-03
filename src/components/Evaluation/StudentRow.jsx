@@ -56,7 +56,32 @@ function StudentRow({
           <span className="font-bold text-slate-400 text-[10px]">{idx + 1}</span>
         </div>
       </td>
-      <td className={`py-2 px-2 sticky left-[56px] z-10 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
+      {/* Nút Sao chép/Xóa cố định cùng cột trái với STT/Tên, không cần cuộn hết bảng điểm sang phải mới bấm được */}
+      <td className={`py-2 px-1 text-center sticky left-[56px] z-10 border-r border-slate-200 ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
+        <div className="flex items-center justify-center gap-1">
+          <button
+            type="button"
+            onClick={() => onCopy(idx, currentPeriodComment || `${st.name}: ${st.level || 'Chưa đánh giá'}`)}
+            className="p-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 text-slate-600 rounded-lg transition-all cursor-pointer"
+            title="Sao chép thông tin/lời nhận xét"
+          >
+            {isCopied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(st.id)}
+            className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
+            title="Xóa học sinh này"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </td>
+      <td className={`py-2 px-2 sticky left-[120px] z-10 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${isRowSelected ? 'bg-purple-50/50' : 'bg-white'}`}>
         <input
           type="text"
           value={st.name}
@@ -175,32 +200,6 @@ function StudentRow({
           </td>
         </>
       )}
-
-      {/* Thao tác */}
-      <td className="py-2 px-2 text-center border-l border-slate-100">
-        <div className="flex items-center justify-center gap-1">
-          <button
-            type="button"
-            onClick={() => onCopy(idx, currentPeriodComment || `${st.name}: ${st.level || 'Chưa đánh giá'}`)}
-            className="p-1.5 bg-slate-100 hover:bg-purple-50 hover:text-purple-700 text-slate-600 rounded-lg transition-all cursor-pointer"
-            title="Sao chép thông tin/lời nhận xét"
-          >
-            {isCopied ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(st.id)}
-            className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
-            title="Xóa học sinh này"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </td>
     </tr>
   );
 }

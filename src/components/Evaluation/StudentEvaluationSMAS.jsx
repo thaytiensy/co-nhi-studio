@@ -168,6 +168,9 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
   // 'weekly' (35 Tuần Thường Xuyên - Không nhận xét) | 'periodic' (Tổng Hợp Định Kỳ & Nhận Xét TT27) | 'all' (Xem Toàn Diện)
   const [viewMode, setViewMode] = useState('weekly');
   const [periodicPeriod, setPeriodicPeriod] = useState('GK'); // 'GK' | 'CK' | 'CN'
+  // Tuần đang chọn để áp dụng khi bấm "Gán:"/"Xóa" hàng loạt ở chế độ xem Tuần (bảng Tuần không có cột "level" chung,
+  // nếu không chọn đúng tuần thì bấm xong sẽ không thấy gì đổi trên bảng/KPI).
+  const [batchWeek, setBatchWeek] = useState(1);
 
   // Đổi nhanh mức đánh giá Tuần (T -> H -> C -> xóa)
   const handleToggleWeeklyLevel = useCallback((studentId, weekNum) => {
@@ -933,52 +936,109 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     setTimeout(() => setExportNotice(''), 3000);
   };
 
+  // Nhãn kỳ đang chọn, dùng chung cho thông báo và tooltip khi gán/xóa hàng loạt ở chế độ Tổng hợp
+  const periodicPeriodLabel = periodicPeriod === 'CN' ? 'Cả năm'
+    : periodicPeriod === 'CK2' ? 'Cuối kì II'
+    : periodicPeriod === 'GK2' ? 'Giữa kì II'
+    : (periodicPeriod === 'CK' || periodicPeriod === 'CK1') ? 'Cuối kì I'
+    : 'Giữa kì I';
+
   // Gán nhanh mức T, H, C: nếu đang tick chọn ô nào thì chỉ áp dụng đúng các em đã chọn,
-  // không chọn ô nào thì áp dụng cho toàn bộ danh sách đang hiển thị (theo lớp đang lọc) như trước.
+  // không chọn ô nào thì áp dụng cho toàn bộ danh sách đang hiển thị (theo lớp đang lọc).
+  // QUAN TRỌNG: phải gán đúng vào đúng dữ liệu đang hiển thị trên bảng/KPI của chế độ xem hiện tại
+  // (Tuần đang chọn ở chế độ Tuần, hoặc đúng kỳ đang chọn ở chế độ Tổng hợp) — trước đây gán vào
+  // trường "level" chung chung không hiện ở đâu trên 2 bảng này nên bấm xong tưởng nút không chạy.
   const handleBatchSetLevel = (lvl) => {
-    const bank = TT27_COMMENTS_BANK[lvl] || TT27_COMMENTS_BANK.H;
     const useSelection = selectedIds.size > 0;
-    let bankIdx = 0;
+    const inScopeFn = (st) => useSelection
+      ? selectedIds.has(st.id)
+      : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
+
+    if (viewMode === 'weekly') {
+      const updated = students.map((st) => {
+        if (!inScopeFn(st)) return st;
+        const weekly = { ...(st.weeklyLevels || {}) };
+        delete weekly[String(batchWeek)];
+        weekly[batchWeek] = lvl;
+        return { ...st, weeklyLevels: weekly };
+      });
+      setStudents(updated);
+      setExportNotice(useSelection
+        ? `⚡ Đã gán mức ${lvl} tuần ${batchWeek} cho ${selectedIds.size} học sinh đã chọn!`
+        : `⚡ Đã gán nhanh mức ${lvl} tuần ${batchWeek} cho danh sách!`);
+      setTimeout(() => setExportNotice(''), 3000);
+      return;
+    }
+
+    const bank = PERIODIC_COMMENTS_BANK[periodicPeriod]?.[lvl] || PERIODIC_COMMENTS_BANK[periodicPeriod]?.H ||
+      (periodicPeriod.startsWith('GK') ? PERIODIC_COMMENTS_BANK.GK[lvl] : PERIODIC_COMMENTS_BANK.CK[lvl]);
     const updated = students.map((st) => {
-      const inScope = useSelection
-        ? selectedIds.has(st.id)
-        : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
-      if (!inScope) return st;
-      const comment = bank[bankIdx % bank.length];
-      bankIdx++;
-      return {
-        ...st,
-        level: lvl,
-        comment,
-        commentSource: 'generated'
-      };
+      if (!inScopeFn(st)) return st;
+      const hash = String(st.id || st.name).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+      const newComment = bank ? bank[hash % bank.length] : '';
+      const shouldUpdate = (cur) => !cur || st.commentSource === 'periodic_synthesized';
+
+      if (periodicPeriod === 'GK' || periodicPeriod === 'GK1') {
+        return { ...st, gkLevel: lvl, gk1Level: lvl, gkComment: shouldUpdate(st.gkComment) ? newComment : st.gkComment, gk1Comment: shouldUpdate(st.gk1Comment) ? newComment : st.gk1Comment };
+      }
+      if (periodicPeriod === 'CK' || periodicPeriod === 'CK1') {
+        return { ...st, ckLevel: lvl, ck1Level: lvl, ckComment: shouldUpdate(st.ckComment) ? newComment : st.ckComment, ck1Comment: shouldUpdate(st.ck1Comment) ? newComment : st.ck1Comment };
+      }
+      if (periodicPeriod === 'GK2') {
+        return { ...st, gk2Level: lvl, gk2Comment: shouldUpdate(st.gk2Comment) ? newComment : st.gk2Comment };
+      }
+      if (periodicPeriod === 'CK2') {
+        return { ...st, ck2Level: lvl, ck2Comment: shouldUpdate(st.ck2Comment) ? newComment : st.ck2Comment };
+      }
+      if (periodicPeriod === 'CN') {
+        return { ...st, cnLevel: lvl, cnComment: shouldUpdate(st.cnComment) ? newComment : st.cnComment };
+      }
+      return st;
     });
     setStudents(updated);
     setExportNotice(useSelection
-      ? `⚡ Đã gán mức ${lvl} cho ${selectedIds.size} học sinh đã chọn!`
-      : `⚡ Đã gán nhanh mức ${lvl} cho danh sách!`);
+      ? `⚡ Đã gán mức ${lvl} (${periodicPeriodLabel}) cho ${selectedIds.size} học sinh đã chọn!`
+      : `⚡ Đã gán nhanh mức ${lvl} (${periodicPeriodLabel}) cho danh sách!`);
     setTimeout(() => setExportNotice(''), 3000);
   };
 
-  // Xóa nhanh mức đánh giá (và nhận xét tự sinh) cho các em đã chọn, hoặc cả danh sách đang lọc nếu chưa chọn ai
+  // Xóa nhanh mức đánh giá cho các em đã chọn, hoặc cả danh sách đang lọc nếu chưa chọn ai.
+  // Xóa đúng theo chế độ xem đang bật (Tuần đang chọn hoặc đúng kỳ đang chọn) để khớp với dữ liệu hiển thị.
   const handleBatchClearLevel = () => {
     const useSelection = selectedIds.size > 0;
+    const inScopeFn = (st) => useSelection
+      ? selectedIds.has(st.id)
+      : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
+
+    if (viewMode === 'weekly') {
+      const updated = students.map((st) => {
+        if (!inScopeFn(st)) return st;
+        const weekly = { ...(st.weeklyLevels || {}) };
+        delete weekly[batchWeek];
+        delete weekly[String(batchWeek)];
+        return { ...st, weeklyLevels: weekly };
+      });
+      setStudents(updated);
+      setExportNotice(useSelection
+        ? `🧹 Đã xóa mức đánh giá tuần ${batchWeek} của ${selectedIds.size} học sinh đã chọn!`
+        : `🧹 Đã xóa mức đánh giá tuần ${batchWeek} của danh sách!`);
+      setTimeout(() => setExportNotice(''), 3000);
+      return;
+    }
+
     const updated = students.map((st) => {
-      const inScope = useSelection
-        ? selectedIds.has(st.id)
-        : (selectedClassFilter === 'all' || normalizeClassLabel(st.className || className) === normalizeClassLabel(selectedClassFilter));
-      if (!inScope) return st;
-      return {
-        ...st,
-        level: '',
-        comment: st.commentSource === 'generated' ? '' : st.comment,
-        commentSource: st.commentSource === 'generated' ? undefined : st.commentSource
-      };
+      if (!inScopeFn(st)) return st;
+      if (periodicPeriod === 'GK' || periodicPeriod === 'GK1') return { ...st, gkLevel: '', gk1Level: '' };
+      if (periodicPeriod === 'CK' || periodicPeriod === 'CK1') return { ...st, ckLevel: '', ck1Level: '' };
+      if (periodicPeriod === 'GK2') return { ...st, gk2Level: '' };
+      if (periodicPeriod === 'CK2') return { ...st, ck2Level: '' };
+      if (periodicPeriod === 'CN') return { ...st, cnLevel: '' };
+      return st;
     });
     setStudents(updated);
     setExportNotice(useSelection
-      ? `🧹 Đã xóa mức đánh giá của ${selectedIds.size} học sinh đã chọn!`
-      : `🧹 Đã xóa mức đánh giá của danh sách!`);
+      ? `🧹 Đã xóa mức đánh giá (${periodicPeriodLabel}) của ${selectedIds.size} học sinh đã chọn!`
+      : `🧹 Đã xóa mức đánh giá (${periodicPeriodLabel}) của danh sách!`);
     setTimeout(() => setExportNotice(''), 3000);
   };
 
@@ -1503,34 +1563,58 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
               </button>
               <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1.5">
                 <span className="text-[10px] font-bold text-slate-400 mr-0.5 hidden lg:inline">Gán:</span>
-                <button
-                  onClick={() => handleBatchSetLevel('T')}
-                  className="px-1.5 py-0.5 text-[10.5px] font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded cursor-pointer"
-                  title={selectedIds.size > 0 ? `Gán mức T cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức T'}
-                >
-                  T
-                </button>
-                <button
-                  onClick={() => handleBatchSetLevel('H')}
-                  className="px-1.5 py-0.5 text-[10.5px] font-black text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded cursor-pointer"
-                  title={selectedIds.size > 0 ? `Gán mức H cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức H'}
-                >
-                  H
-                </button>
-                <button
-                  onClick={() => handleBatchSetLevel('C')}
-                  className="px-1.5 py-0.5 text-[10.5px] font-black text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded cursor-pointer"
-                  title={selectedIds.size > 0 ? `Gán mức C cho ${selectedIds.size} học sinh đã chọn` : 'Gán tất cả học sinh đang hiển thị đạt mức C'}
-                >
-                  C
-                </button>
-                <button
-                  onClick={handleBatchClearLevel}
-                  className="px-1.5 py-0.5 text-[10.5px] font-black text-slate-500 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded cursor-pointer"
-                  title={selectedIds.size > 0 ? `Xóa mức đánh giá của ${selectedIds.size} học sinh đã chọn` : 'Xóa mức đánh giá của tất cả học sinh đang hiển thị'}
-                >
-                  Xóa
-                </button>
+                {viewMode === 'weekly' && (
+                  <select
+                    value={batchWeek}
+                    onChange={(e) => setBatchWeek(Number(e.target.value))}
+                    className="text-[10px] font-bold text-slate-600 border border-slate-300 rounded px-1 py-0.5 bg-white cursor-pointer mr-0.5"
+                    title="Chọn tuần sẽ áp dụng khi bấm Gán/Xóa hàng loạt bên cạnh"
+                  >
+                    {Array.from({ length: 35 }, (_, i) => i + 1).map(w => (
+                      <option key={w} value={w}>Tuần {w}</option>
+                    ))}
+                  </select>
+                )}
+                {(() => {
+                  const scopeText = (lvl) => selectedIds.size > 0
+                    ? `Gán mức ${lvl}${viewMode === 'weekly' ? ` tuần ${batchWeek}` : ` (${periodicPeriodLabel})`} cho ${selectedIds.size} học sinh đã chọn`
+                    : `Gán mức ${lvl}${viewMode === 'weekly' ? ` tuần ${batchWeek}` : ` (${periodicPeriodLabel})`} cho tất cả học sinh đang hiển thị`;
+                  const clearText = selectedIds.size > 0
+                    ? `Xóa mức đánh giá${viewMode === 'weekly' ? ` tuần ${batchWeek}` : ` (${periodicPeriodLabel})`} của ${selectedIds.size} học sinh đã chọn`
+                    : `Xóa mức đánh giá${viewMode === 'weekly' ? ` tuần ${batchWeek}` : ` (${periodicPeriodLabel})`} của tất cả học sinh đang hiển thị`;
+                  return (
+                    <>
+                      <button
+                        onClick={() => handleBatchSetLevel('T')}
+                        className="px-1.5 py-0.5 text-[10.5px] font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded cursor-pointer"
+                        title={scopeText('T')}
+                      >
+                        T
+                      </button>
+                      <button
+                        onClick={() => handleBatchSetLevel('H')}
+                        className="px-1.5 py-0.5 text-[10.5px] font-black text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-300 rounded cursor-pointer"
+                        title={scopeText('H')}
+                      >
+                        H
+                      </button>
+                      <button
+                        onClick={() => handleBatchSetLevel('C')}
+                        className="px-1.5 py-0.5 text-[10.5px] font-black text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded cursor-pointer"
+                        title={scopeText('C')}
+                      >
+                        C
+                      </button>
+                      <button
+                        onClick={handleBatchClearLevel}
+                        className="px-1.5 py-0.5 text-[10.5px] font-black text-slate-500 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded cursor-pointer"
+                        title={clearText}
+                      >
+                        Xóa
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Chỉ hiện khi có học sinh đang được tick chọn ô vuông ở cột STT */}
@@ -1950,7 +2034,9 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                         <span className="text-[9px]">STT</span>
                       </div>
                     </th>
-                    <th className="py-2.5 px-3 min-w-44 sticky top-0 left-[56px] bg-slate-50 z-30 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
+                    {/* Nút Sao chép/Xóa cố định luôn cùng cột trái với STT/Tên, không phải cuộn hết bảng điểm sang phải mới bấm được */}
+                    <th className="py-2.5 px-1 w-16 text-center sticky top-0 left-[56px] bg-slate-50 z-30 border-r border-slate-200">Thao Tác</th>
+                    <th className="py-2.5 px-3 min-w-44 sticky top-0 left-[120px] bg-slate-50 z-30 border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">Họ và Tên</th>
                     <th className="py-2.5 px-2 w-16 text-center sticky top-0 z-20 bg-slate-50 border-r border-slate-200">Lớp</th>
                     <th className="py-2.5 px-2 w-20 text-center font-mono sticky top-0 z-20 bg-slate-50 border-r border-slate-200">Mã HS</th>
                     {viewMode === 'weekly' && (
@@ -1992,7 +2078,6 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                       </>
                     )}
 
-                    <th className="py-2.5 px-2 w-20 text-center sticky top-0 z-20 bg-slate-50 border-l border-slate-200">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
