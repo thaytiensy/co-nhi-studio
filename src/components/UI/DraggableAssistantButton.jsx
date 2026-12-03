@@ -24,8 +24,15 @@ export default function DraggableAssistantButton({ onClick, onDismiss }) {
 
     if (savedX !== null && savedY !== null) {
       setPos({ x: clampX(Number(savedX)), y: clampY(Number(savedY)) });
+    } else if (window.innerWidth >= 768) {
+      // Màn hình lớn (md+): đã có thanh điều hướng trái (Trực Tuyến, Cài Đặt App, Chia Sẻ Gmail, Đăng Xuất)
+      // nên đặt mặc định ở góc dưới bên phải để không đè lên các nút đó.
+      setPos({
+        x: clampX(window.innerWidth - BUTTON_WIDTH - 24),
+        y: clampY(window.innerHeight - BUTTON_HEIGHT - 24)
+      });
     } else {
-      // Mặc định góc dưới bên trái, ngay dưới nút "Nâng cấp app" (fixed bottom-24 left-4)
+      // Màn hình nhỏ: không có thanh điều hướng trái, đặt góc dưới bên trái dưới nút "Nâng cấp app"
       setPos({
         x: clampX(16),
         y: clampY(window.innerHeight - BUTTON_HEIGHT - 16)

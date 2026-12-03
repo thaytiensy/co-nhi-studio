@@ -974,23 +974,6 @@ export default function ArtCameraRubric({
             </div>
           </div>
 
-          <div>
-            <label className="text-[11px] font-bold text-slate-600 block mb-1">
-              Họ và tên học sinh đang chấm:
-            </label>
-            <input
-              type="text"
-              value={studentName}
-              onChange={(e) => {
-                isManualNameEntryRef.current = true;
-                setStudentName(e.target.value);
-                setSelectedStudentId('');
-              }}
-              placeholder="Nhập tên học sinh..."
-              className="w-full px-3 py-1.5 text-xs font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-400"
-            />
-          </div>
-
           {/* Huy Hiệu Mức Đạt Được TT27 (T, H, C) Thời Gian Thực */}
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
