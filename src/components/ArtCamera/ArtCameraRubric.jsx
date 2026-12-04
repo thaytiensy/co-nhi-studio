@@ -347,57 +347,6 @@ export default function ArtCameraRubric({
     img.src = capturedImage;
   };
 
-  // Tải tranh mẫu thử nghiệm nhanh (Dành cho trường hợp máy không có webcam hoặc giáo viên muốn test ngay)
-  const loadSampleArtwork = () => {
-    const sampleCanvas = document.createElement('canvas');
-    sampleCanvas.width = 640;
-    sampleCanvas.height = 480;
-    const ctx = sampleCanvas.getContext('2d');
-
-    // Bầu trời nắng vàng
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(0, 0, 640, 320);
-
-    // Mặt trời
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(100, 100, 45, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Đồng cỏ xanh
-    ctx.fillStyle = '#86efac';
-    ctx.fillRect(0, 320, 640, 160);
-
-    // Ngôi nhà mái đỏ
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(240, 220, 160, 140);
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.moveTo(220, 220);
-    ctx.lineTo(320, 140);
-    ctx.lineTo(420, 220);
-    ctx.closePath();
-    ctx.fill();
-
-    // Cửa nhà
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(295, 280, 50, 80);
-
-    // Cây xanh
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.arc(140, 300, 40, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(130, 340, 20, 50);
-
-    const dataUrl = sampleCanvas.toDataURL('image/jpeg');
-    setCapturedImage(dataUrl);
-    setImprovementSteps([]);
-    stopCamera();
-    setCameraError('');
-  };
-
   // Đồng bộ Stream vào thẻ Video khi Camera được kích hoạt
   useEffect(() => {
     if (isCameraActive && videoRef.current && streamRef.current) {
@@ -643,15 +592,7 @@ export default function ArtCameraRubric({
                 <span>Chọn Ảnh</span>
               </button>
 
-              <button
-                onClick={loadSampleArtwork}
-                className="px-2.5 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg flex items-center gap-1 transition-all"
-                title="Tải bức tranh vẽ mẫu của học sinh để thử chấm điểm ngay mà không cần mở webcam"
-              >
-                <span>🖼️</span>
-                <span>Tranh Mẫu Thử</span>
-              </button>
-              <input 
+              <input
                 type="file" 
                 ref={fileInputRef} 
                 accept="image/*" 

@@ -19,8 +19,7 @@ export interface SmartCommandResult {
     | 'export_word' 
     | 'export_excel' 
     | 'backup_json' 
-    | 'restore_json' 
-    | 'load_sample' 
+    | 'restore_json'
     | 'navigate_tab'
     | 'export_app_doc'
     | 'open_video_guide'
@@ -106,14 +105,6 @@ export const QUICK_ACTION_CHIPS: QuickActionChip[] = [
     description: 'Nhập lại file sao lưu vào ứng dụng',
     category: 'system',
     badgeColor: 'bg-rose-50 text-rose-800 border-rose-300'
-  },
-  {
-    id: 'chip-load-sample',
-    label: '⚡ Nạp Dữ Liệu Mẫu',
-    command: 'nạp dữ liệu mẫu',
-    description: 'Phục hồi bộ dữ liệu mẫu chuẩn GDPT 2018',
-    category: 'system',
-    badgeColor: 'bg-yellow-50 text-yellow-900 border-yellow-300'
   }
 ];
 
@@ -194,15 +185,6 @@ export function parseSmartCommand(rawInput: string): SmartCommandResult {
     return {
       type: 'restore_json',
       message: 'Sẵn sàng nạp file sao lưu .json để phục hồi dữ liệu.',
-      confidence: 0.95
-    };
-  }
-
-  // 5. Phân tích lệnh Nạp Dữ Liệu Mẫu
-  if (/(?:du lieu mau|nap mau|khoi phuc mac dinh|reset mau|gdpt 2018)/i.test(norm)) {
-    return {
-      type: 'load_sample',
-      message: 'Khôi phục dữ liệu mẫu thực tế chuẩn GDPT 2018.',
       confidence: 0.95
     };
   }

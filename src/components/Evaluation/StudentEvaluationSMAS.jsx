@@ -58,15 +58,6 @@ const TT27_COMMENTS_BANK = {
   ]
 };
 
-const INITIAL_STUDENTS = [
-  { id: 'HS001', name: 'Nguyễn Văn An', className: '1A', level: 'T', gkLevel: 'T', ckLevel: 'T', cnLevel: 'T', weeklyLevels: { 1: 'T', 2: 'T', 3: 'T', 4: 'T', 5: 'H', 6: 'T', 7: 'T', 8: 'T', 9: 'T' }, comment: 'Có năng khiếu mĩ thuật nổi bật, phối màu hài hòa, đường nét giàu cảm xúc, sáng tạo độc đáo.' },
-  { id: 'HS002', name: 'Trần Thị Bình', className: '1A', level: 'T', gkLevel: 'T', ckLevel: 'T', cnLevel: 'T', weeklyLevels: { 1: 'T', 2: 'H', 3: 'T', 4: 'T', 5: 'T', 6: 'T', 7: 'H', 8: 'T', 9: 'T' }, comment: 'Nhận biết và sử dụng màu sắc rất tốt, ý tưởng vẽ tranh phong phú, tự tin chia sẻ trước lớp.' },
-  { id: 'HS003', name: 'Lê Hoàng Cường', className: '1A', level: 'H', gkLevel: 'H', ckLevel: 'H', cnLevel: 'H', weeklyLevels: { 1: 'H', 2: 'H', 3: 'H', 4: 'T', 5: 'H', 6: 'H', 7: 'H', 8: 'T', 9: 'H' }, comment: 'Hoàn thành bài vẽ đúng yêu cầu chủ đề, đường nét rõ ràng, màu sắc tươi sáng.' },
-  { id: 'HS004', name: 'Phạm Minh Đức', className: '1A', level: 'H', gkLevel: 'H', ckLevel: 'H', cnLevel: 'H', weeklyLevels: { 1: 'H', 2: 'H', 3: 'H', 4: 'H', 5: 'H', 6: 'T', 7: 'H', 8: 'H', 9: 'H' }, comment: 'Biết cách pha trộn và tô màu đều tay, bố cục tranh tương đối hợp lý.' },
-  { id: 'HS005', name: 'Vũ Ngọc Hân', className: '1A', level: 'H', gkLevel: 'H', ckLevel: 'H', cnLevel: 'H', weeklyLevels: { 1: 'H', 2: 'T', 3: 'H', 4: 'H', 5: 'H', 6: 'H', 7: 'H', 8: 'H', 9: 'H' }, comment: 'Nắm được các bước vẽ tranh cơ bản, biết chia sẻ cảm nhận về bài vẽ của mình và của bạn.' },
-  { id: 'HS006', name: 'Đỗ Quốc Khánh', className: '1A', level: 'C', gkLevel: 'C', ckLevel: 'C', cnLevel: 'C', weeklyLevels: { 1: 'C', 2: 'H', 3: 'C', 4: 'H', 5: 'C', 6: 'H', 7: 'H', 8: 'C', 9: 'C' }, comment: 'Em cần chú ý quan sát mẫu kĩ hơn, tô màu cẩn thận và hoàn thiện bài vẽ đúng hạn.' },
-];
-
 const BASE_SMAS_STORAGE_KEY = 'conhi_smas_evaluations_state_v2';
 const getSmasStorageKey = () => getScopedStorageKey(BASE_SMAS_STORAGE_KEY);
 const getTeachingClassesKey = () => getScopedStorageKey('conhi_teaching_classes');
@@ -550,25 +541,6 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
       setExportNotice(`✅ Đã thêm Lớp ${clean} vào danh sách lớp dạy!`);
       setTimeout(() => setExportNotice(''), 3000);
     }
-  };
-
-  // Nạp dữ liệu mẫu thử nghiệm
-  const handleLoadSampleData = () => {
-    setStudents(INITIAL_STUDENTS);
-    setClassName('1A');
-    setClassOptions(['1A']);
-    setSelectedClassFilter('all');
-    setHasUploadedOrSelected(true);
-    writeSmasData({
-      hasUploadedOrSelected: true,
-      className: '1A',
-      classOptions: ['1A'],
-      selectedClassFilter: 'all',
-      semester,
-      students: INITIAL_STUDENTS
-    });
-    setExportNotice('✅ Đã nạp danh sách mẫu 6 em để thử nghiệm tính năng!');
-    setTimeout(() => setExportNotice(''), 3000);
   };
 
   // Xóa trắng danh sách để nạp lại từ đầu. Khi thenUpload=true, mở luôn cửa sổ chọn tệp
@@ -1801,13 +1773,6 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                   <span>Bắt Đầu Với Lớp 1A</span>
                 </button>
               )}
-              <button
-                onClick={handleLoadSampleData}
-                className="p-3 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <span>🧪</span>
-                <span>Thử Nghiệm Mẫu (6 Em)</span>
-              </button>
             </div>
           </div>
         </div>
