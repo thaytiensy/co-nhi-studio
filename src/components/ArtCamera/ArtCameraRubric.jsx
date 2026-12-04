@@ -307,25 +307,15 @@ export default function ArtCameraRubric({
           }
         }
 
-        const totalPixels = width * height;
-        const colorCoverage = (nonWhitePixels / totalPixels) * 100;
-        const edgeRatio = (edgePixels / totalPixels) * 100;
-
         const toneSuggestion = warmPixels > coolPixels
           ? '1. Ảnh có nhiều điểm ảnh thiên ấm; có thể thêm một vài màu lạnh ở chi tiết phụ nếu phù hợp chủ đề.'
           : coolPixels > warmPixels
             ? '1. Ảnh có nhiều điểm ảnh thiên lạnh; có thể điểm thêm màu ấm ở chi tiết chính nếu phù hợp chủ đề.'
             : '1. Gam màu hài hòa; hãy tiếp tục phối hợp màu theo chủ đề và ý tưởng của học sinh.';
 
-        // Tự động phân tích và chấm điểm chuẩn Thông tư 27 dựa trên mức độ hoàn thiện tranh:
-        // Đánh giá công bằng: tính cả nét vẽ phác họa, tô màu sáp và bố cục
-        if ((colorCoverage >= 10 && (warmPixels > 60 || coolPixels > 60)) || edgeRatio >= 2.0 || colorCoverage >= 22) {
-          setRubricLevels({ requirement: 3, technique: 3, creativity: 3, presentation: 2 });
-        } else if (colorCoverage >= 3.5 || edgeRatio >= 0.8) {
-          setRubricLevels({ requirement: 3, technique: 2, creativity: 2, presentation: 2 });
-        } else {
-          setRubricLevels({ requirement: 2, technique: 1, creativity: 1, presentation: 1 });
-        }
+        // Chỉ gợi ý tông màu từ điểm ảnh; KHÔNG tự đặt mức rubric vì công cụ
+        // không thể xác định đúng chủ đề, sự sáng tạo hay phần trình bày —
+        // đúng như lời cảnh báo hiển thị cho giáo viên. Giáo viên tự chọn mức ở 4 tiêu chí trên.
 
         const steps = [
           toneSuggestion,
