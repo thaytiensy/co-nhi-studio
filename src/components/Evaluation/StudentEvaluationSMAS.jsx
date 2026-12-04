@@ -1419,7 +1419,7 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
               rows={8}
               value={pasteInputText}
               onChange={(e) => setPasteInputText(e.target.value)}
-              placeholder="Ví dụ:&#10;1. Nguyễn Văn An&#10;2. Trần Thị Bình&#10;3. Lê Hoàng Cường&#10;4. Phạm Minh Đức..."
+              placeholder="Ví dụ:&#10;1. Nguyễn Văn A&#10;2. Nguyễn Thị B&#10;3. Trần Văn C&#10;4. Trần Thị D..."
               className="w-full p-3 text-xs text-slate-700 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 font-mono"
             />
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
