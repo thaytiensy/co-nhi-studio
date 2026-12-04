@@ -76,7 +76,7 @@ export default function LoginGateModal({ isOpen, authError = '', onLoginSuccess 
               <span>Xác Thực Tài Khoản • Đăng Nhập An Toàn</span>
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Giáo viên và Quản trị phụ đăng nhập bằng tài khoản Google đã được cấp quyền.
+              Đăng nhập bằng tài khoản Google để sử dụng miễn phí. Khi cần, nâng cấp lên Admin/Pro bất cứ lúc nào.
             </p>
           </div>
 

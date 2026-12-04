@@ -177,12 +177,10 @@ async function resolveRoleForVerifiedUser({ email, uid, idToken, fetchImpl }) {
     }
   }
 
-  const teacherEmails = parseEmailList(process.env.CONHI_ALLOWED_TEACHER_EMAILS);
-  if (teacherEmails.includes(email)) {
-    return makeSession({ uid, email, role: 'teacher', title: '', isAnon: false, authMethod: 'google' });
-  }
-
-  return null;
+  // Mọi tài khoản Google đã xác thực (không nằm trong các danh sách Admin ở trên)
+  // đều được dùng app miễn phí với quyền "teacher" (không quản trị, không chia sẻ/cấp quyền cho người khác).
+  // Khi nào muốn có quyền quản trị cao hơn, Thầy/Cô nâng cấp qua Admin thêm vào danh sách phân quyền.
+  return makeSession({ uid, email, role: 'teacher', title: '', isAnon: false, authMethod: 'google' });
 }
 
 export default async function handler(req, res) {

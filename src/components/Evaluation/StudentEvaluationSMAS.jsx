@@ -208,6 +208,38 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
     }));
   }, []);
 
+  // Xóa 1 lượt chấm bài vẽ qua Camera trong Lịch Sử Chấm Tranh của 1 học sinh.
+  // Đồng bộ logic: ô điểm Tuần tương ứng phải được tính lại theo lượt chấm còn lại gần nhất
+  // cùng tuần đó (nếu còn), hoặc xóa trống (nếu đây là lượt chấm duy nhất của tuần đó),
+  // để sổ điểm Tuần không bị "treo" mức điểm của 1 lượt chấm đã xóa.
+  const removeCamHistoryEntry = useCallback((student, historyItemId) => {
+    const history = Array.isArray(student.camHistory) ? student.camHistory : [];
+    const removed = history.find(h => h.id === historyItemId);
+    if (!removed) return student;
+    const remaining = history.filter(h => h.id !== historyItemId);
+
+    const weekly = { ...(student.weeklyLevels || {}) };
+    const sameWeekRemaining = remaining.filter(h => h.week === removed.week);
+    if (sameWeekRemaining.length > 0) {
+      weekly[removed.week] = sameWeekRemaining[0].level;
+      weekly[String(removed.week)] = sameWeekRemaining[0].level;
+    } else {
+      delete weekly[removed.week];
+      delete weekly[String(removed.week)];
+    }
+
+    return { ...student, camHistory: remaining, weeklyLevels: weekly };
+  }, []);
+
+  const handleDeleteCamHistoryItem = useCallback((studentId, historyItemId) => {
+    if (!window.confirm('Xóa lượt chấm bài vẽ này? Ảnh và điểm rubric của lượt chấm sẽ mất vĩnh viễn, không thể hoàn tác.')) {
+      return;
+    }
+    setStudents(prev => prev.map(st => (st.id === studentId ? removeCamHistoryEntry(st, historyItemId) : st)));
+    setSelectedStudentForCamModal(prev => (prev && prev.id === studentId ? removeCamHistoryEntry(prev, historyItemId) : prev));
+    showToast('Đã xóa lượt chấm bài vẽ.', 'success');
+  }, [removeCamHistoryEntry]);
+
   // Tab lọc xem theo kỳ: 'TX' (Thường xuyên), 'GK' (Giữa kì), 'CK' (Cuối kì), 'CN' (Cả năm)
   const [activePeriodTab, setActivePeriodTab] = useState('TX');
   const [showSynthesisModal, setShowSynthesisModal] = useState(false);
@@ -2430,9 +2462,19 @@ export default function StudentEvaluationSMAS({ onNavigateToCamera }) {
                             </span>
                           </div>
 
-                          <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
-                            Điểm Rubric: <strong>{total}/12</strong>
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                              Điểm Rubric: <strong>{total}/12</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCamHistoryItem(selectedStudentForCamModal.id, item.id)}
+                              className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
+                              title="Xóa lượt chấm này"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
 
                         {/* Chi tiết 4 tiêu chí */}
