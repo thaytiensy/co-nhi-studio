@@ -27,6 +27,23 @@ import {
 } from '../../utils/smasEvaluationBridge.js';
 import { showToast } from '../../utils/toastService';
 
+const normalizeClassName = (c) => String(c || '').replace(/^Lớp\s+/i, '').trim();
+
+// Chọn lớp đang có học sinh thật để tránh hiện "Học sinh (0)" khi lớp mặc định/lớp đang nhớ
+// trống dữ liệu (ví dụ dữ liệu SMAS nạp async nên lúc mount chưa kịp có học sinh của lớp đó).
+const pickClassWithStudents = (data, preferredClass) => {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const preferredNorm = normalizeClassName(preferredClass);
+  if (preferredNorm && students.some(s => normalizeClassName(s.className || data.className) === preferredNorm)) {
+    return preferredNorm;
+  }
+  const firstWithClass = students.find(s => normalizeClassName(s.className || data.className));
+  if (firstWithClass) {
+    return normalizeClassName(firstWithClass.className || data.className);
+  }
+  return normalizeClassName(data.className) || '1A';
+};
+
 export default function ArtCameraRubric({
   onInsertGradedArtworkToSlide,
   onNavigateToEditor,
@@ -45,12 +62,14 @@ export default function ArtCameraRubric({
   const [smasState, setSmasState] = useState(() => readSmasData());
   const [selectedClass, setSelectedClass] = useState(() => {
     const data = readSmasData();
-    return data.className || '1A';
+    return pickClassWithStudents(data, data.className || '1A');
   });
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [studentName, setStudentName] = useState('');
   // Đánh dấu khi Thầy/Cô tự tay sửa tên, để không bị effect tự động ghi đè lại tên em học sinh đầu danh sách
   const isManualNameEntryRef = useRef(false);
+  // Đánh dấu khi Thầy/Cô tự tay chọn lớp, để không tự động đổi lớp thay Thầy/Cô nữa sau đó
+  const hasUserPickedClassRef = useRef(false);
   const [evaluationPeriod, setEvaluationPeriod] = useState('TX'); // 'TX' | 'GK' | 'CK'
   const [selectedWeek, setSelectedWeek] = useState(1);
 
@@ -82,10 +101,10 @@ export default function ArtCameraRubric({
   // Đọc lại dữ liệu SMAS khi có thay đổi từ tab khác hoặc cửa sổ khác
   useEffect(() => {
     const handleSmasUpdated = (e) => {
-      if (e.detail) {
-        setSmasState(e.detail);
-      } else {
-        setSmasState(readSmasData());
+      const data = e.detail || readSmasData();
+      setSmasState(data);
+      if (!hasUserPickedClassRef.current) {
+        setSelectedClass(prev => pickClassWithStudents(data, prev));
       }
     };
     window.addEventListener('conhi-smas-updated', handleSmasUpdated);
@@ -881,6 +900,7 @@ export default function ArtCameraRubric({
                 onChange={(e) => {
                   const newCls = e.target.value;
                   isManualNameEntryRef.current = false;
+                  hasUserPickedClassRef.current = true;
                   setSelectedClass(newCls);
                   setSelectedStudentId('');
                 }}
@@ -951,12 +971,12 @@ export default function ArtCameraRubric({
               </select>
             </div>
 
-            {/* 4. Cột Tuần đánh giá (Thường xuyên 35 Tuần) */}
-            <div>
-              <label className="text-[11px] font-bold text-emerald-800 block mb-1">
-                {evaluationPeriod === 'TX' ? 'Ghi vào Tuần (1-35):' : 'Đợt đánh giá:'}
-              </label>
-              {evaluationPeriod === 'TX' ? (
+            {/* 4. Cột Tuần đánh giá - chỉ hiện khi chấm Thường xuyên (TX), tránh dư ô "Đợt đánh giá" lặp lại thông tin của ô "Kỳ đánh giá" */}
+            {evaluationPeriod === 'TX' && (
+              <div>
+                <label className="text-[11px] font-bold text-emerald-800 block mb-1">
+                  Ghi vào Tuần (1-35):
+                </label>
                 <select
                   value={selectedWeek}
                   onChange={(e) => setSelectedWeek(Number(e.target.value))}
@@ -966,12 +986,8 @@ export default function ArtCameraRubric({
                     <option key={w} value={w}>Tuần {w}</option>
                   ))}
                 </select>
-              ) : (
-                <div className="px-2.5 py-1.5 text-xs font-bold text-purple-800 bg-purple-50/70 border border-purple-200 rounded-lg text-center truncate">
-                  {evaluationPeriod.startsWith('GK') ? 'Giữa kì' : 'Cuối kì'}
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Huy Hiệu Mức Đạt Được TT27 (T, H, C) Thời Gian Thực */}

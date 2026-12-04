@@ -12,7 +12,8 @@ import {
   Wifi,
   WifiOff,
   LogOut,
-  LayoutDashboard
+  LayoutDashboard,
+  Crown
 } from 'lucide-react';
 
 export default function SmartSidebar({
@@ -150,6 +151,18 @@ export default function SmartSidebar({
 
       {/* Bottom Status & Actions */}
       <div className="p-2 border-t border-slate-100 flex flex-col gap-1.5">
+        {/* Nút Nâng cấp app: đặt cố định trong cột trái, ngay phía trên nút Trực Tuyến, để không còn nổi đè lên nội dung khác */}
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent('conhi-open-pro-upgrade'))}
+          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-black text-white bg-slate-900 hover:bg-slate-800 border border-slate-900 transition-colors cursor-pointer ${
+            isCollapsed ? 'justify-center px-0' : ''
+          }`}
+          title="Nâng cấp app"
+        >
+          <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          {!isCollapsed && <span>Nâng Cấp App</span>}
+        </button>
+
         {/* Trạng thái mạng */}
         <div
           className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${

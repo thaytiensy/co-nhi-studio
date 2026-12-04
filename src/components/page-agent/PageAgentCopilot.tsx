@@ -290,6 +290,13 @@ export default function PageAgentCopilot({
     setIsProModalOpen(true);
   }, []);
 
+  // Nút "Nâng cấp app" nằm trong cột trái của SmartSidebar (không có prop chung với component này),
+  // nên bắn sự kiện toàn cục để mở đúng modal nâng cấp Pro này khi được bấm.
+  useEffect(() => {
+    window.addEventListener('conhi-open-pro-upgrade', handleOpenProModal);
+    return () => window.removeEventListener('conhi-open-pro-upgrade', handleOpenProModal);
+  }, [handleOpenProModal]);
+
   const handleCopyCode = async (planId: string, code: string) => {
     try {
       if (navigator.clipboard?.writeText) {
@@ -994,53 +1001,20 @@ export default function PageAgentCopilot({
           </section>
         )}
 
-        {/* Nút nổi cố định cột trái: dẫn thẳng tới trang nâng cấp gói Pro */}
-        <button
-          type="button"
-          onClick={handleOpenProModal}
-          aria-label="Nâng cấp app"
-          title="Nâng cấp app"
-          className="group inline-flex items-center gap-2 rounded-full border border-white/70 bg-slate-900/90 hover:bg-slate-900 text-white px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.45)] backdrop-blur-xl transition-all hover:scale-[1.03] active:scale-95 cursor-pointer"
-        >
-          <span className="relative flex h-2.5 w-2.5">
-            <span
-              className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${
-                isRunning
-                  ? 'bg-sky-400'
-                  : isPro
-                    ? 'bg-amber-400'
-                    : authConfig?.apiKey
-                      ? 'bg-emerald-400'
-                      : 'bg-amber-400'
-              }`}
-            />
-            <span
-              className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                isRunning
-                  ? 'bg-sky-400'
-                  : isPro
-                    ? 'bg-amber-400'
-                    : authConfig?.apiKey
-                      ? 'bg-emerald-400'
-                      : 'bg-amber-400'
-              }`}
-            />
-          </span>
-          {isRunning ? (
-            <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
-          ) : isPro ? (
-            <Crown className="w-4 h-4 text-amber-300" />
-          ) : (
-            <Sparkles className="w-4 h-4 text-amber-300" />
-          )}
-          <span className="text-xs font-bold tracking-tight">Nâng cấp app</span>
-          {isPro && (
-            <span className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 text-[10px] font-black">
-              PRO
-            </span>
-          )}
-        </button>
       </div>
+
+      {/* Nút "Nâng cấp app" riêng cho màn hình nhỏ (chưa có thanh điều hướng trái):
+          đặt ở góc trên-phải để không đè lên thanh điều hướng dưới hay nút Trợ Giảng AI nổi. */}
+      <button
+        type="button"
+        onClick={handleOpenProModal}
+        aria-label="Nâng cấp app"
+        title="Nâng cấp app"
+        className="md:hidden fixed top-3 right-3 z-[70] inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-slate-900/90 hover:bg-slate-900 text-white px-3 py-2 shadow-lg backdrop-blur-xl transition-all active:scale-95 cursor-pointer"
+      >
+        <Crown className="w-3.5 h-3.5 text-amber-300" />
+        <span className="text-[11px] font-bold tracking-tight">Nâng cấp</span>
+      </button>
 
       {/* Modal Nâng Cấp Gói Pro (Glassmorphism Luxury) */}
       {isProModalOpen && (
